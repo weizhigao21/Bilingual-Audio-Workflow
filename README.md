@@ -38,13 +38,19 @@
 ## 运行环境
 
 - Windows 10+
-- Python 3.9+
+- Python 3.10–3.12（3.13 起标准库移除 `audioop`，源码直接 import 它，需改用 3.12 及以下，或额外安装 `audioop-lts`）
 - ffmpeg（需在 PATH 中）
 
 ## 安装
 
 ```bash
-pip install PyQt6 pydub numpy edge-tts requests
+pip install -r requirements.txt
+```
+
+开发、跑测试与打包另需：
+
+```bash
+pip install -r requirements-dev.txt
 ```
 
 ## 首次启动
@@ -203,9 +209,11 @@ pip install PyQt6 pydub numpy edge-tts requests
 ## 打包发布
 
 ```bash
-pip install pyinstaller
+pip install -r requirements-dev.txt
 pyinstaller 双语音声工作流.spec
 ```
+
+（也可以直接双击 `打包.bat`，它会按 `requirements.txt` 补齐依赖后一键打包。）
 
 输出目录：`dist/双语音声工作流/`，内含 `双语音声工作流.exe` 及全部依赖文件，启动即开无需解压。
 
@@ -222,6 +230,10 @@ pyinstaller 双语音声工作流.spec
 ├── main.py                     # 程序入口（启动即应用主题）
 ├── 双语音声工作流.spec          # PyInstaller 打包配置
 ├── ui_preview.py               # 界面离屏渲染自查，输出 _preview/*.png
+├── requirements.txt            # 运行时依赖
+├── requirements-dev.txt        # 测试/打包依赖
+├── pyproject.toml              # pytest 与 ruff 配置
+├── .github/workflows/ci.yml    # 推送到 main / PR 时跑 ruff + pytest
 ├── README.md
 ├── CHANGELOG.md
 ├── src/
@@ -258,7 +270,8 @@ pyinstaller 双语音声工作流.spec
 │   └── test_ui_theme.py        # 界面像素级守卫（主题/骨架/工具栏/任务树/勾选图标…）
 ├── resources/
 │   ├── configs/
-│   │   ├── workflow_config.json
+│   │   ├── workflow_config.default.json  # 配置模板（入库，无本机路径）
+│   │   ├── workflow_config.json          # 本机配置（不入库，缺失时按模板生成）
 │   │   ├── tts_audio_cache.db
 │   │   └── ui.ico
 │   ├── ui/check.png            # QSS 引用的勾选图标（打包 datas 必须包含）

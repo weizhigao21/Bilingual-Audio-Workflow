@@ -3,9 +3,15 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from src.task_manager import (TaskQueue, STEP_DONE, STEP_FAILED,
-                              STEP_PENDING, STEP_RUNNING, STEP_SKIPPED)
 from src.steps.tts_profile import save_profile
+from src.task_manager import (
+    STEP_DONE,
+    STEP_FAILED,
+    STEP_PENDING,
+    STEP_RUNNING,
+    STEP_SKIPPED,
+    TaskQueue,
+)
 from src.workflow_gui.rename_mixin import RenameMixin
 
 

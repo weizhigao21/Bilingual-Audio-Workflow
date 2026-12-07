@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """任务管理：目录约定、状态记录、多任务队列数据模型。
 
 目录约定（现行结构）：
@@ -10,23 +9,19 @@
 
 任务状态写入 task.json，启动时可恢复任务与文件夹组。
 """
+import json
+import logging
 import os
 import re
-import json
-import time
 import shutil
 import tempfile
-import logging
 import uuid
+from dataclasses import asdict, dataclass, field, fields
 from datetime import datetime
-from pathlib import Path
-from dataclasses import dataclass, field, asdict, fields
-from typing import Optional
-from .steps.tts_profile import (profile_matches, save_profile,
-                                dir_name, legacy_dir_name)
 
 from PyQt6.QtCore import QObject, pyqtSignal
 
+from .steps.tts_profile import dir_name, legacy_dir_name, profile_matches, save_profile
 
 # 步骤状态枚举
 STEP_PENDING = "pending"
@@ -112,6 +107,55 @@ def _normalize_task_paths(data: dict) -> bool:
     return changed
 
 
+def _to_stored_path(path: str, workspace_root: str) -> str:
+    """把工作区内的路径转成相对路径后再落盘。
+
+    项目整体换盘或换目录后，绝对路径会整批失效（2026-12-07 体检：7 个任务的
+    step2_output 仍指向 G:，启动即被判为失效并重置）。工作区内的路径按相对
+    workspace_root 存储；工作区外的路径（源文件、成品等）保持绝对路径不变。
+    """
+    if not path or not workspace_root:
+        return path
+    try:
+        relative = os.path.relpath(os.path.abspath(path),
+                                   os.path.abspath(workspace_root))
+    except ValueError:      # 不同盘符，relpath 无法计算
+        return path
+    if (relative == os.curdir or relative == os.pardir
+            or relative.startswith(os.pardir + os.sep)):
+        return path
+    return relative
+
+
+def _from_stored_path(value: str, workspace_root: str) -> str:
+    """把落盘的相对路径还原成绝对路径；绝对路径原样返回。"""
+    if not value or not workspace_root or os.path.isabs(value):
+        return value
+    return os.path.normpath(os.path.join(workspace_root, value))
+
+
+def _rebase_stale_workspace_paths(data: dict, workspace_root: str) -> bool:
+    """把指向旧工作区、已失效的配音目录改写到当前工作区（按目录名兜底）。
+
+    只处理 step2_output：按约定它就是 workspace 的直接子目录，因此"旧路径不存在
+    + 同名目录在当前工作区存在"足以判定为同一目录。源文件与混音成品位于工作区
+    外，不做猜测性改写。返回是否发生修改。
+    """
+    if not workspace_root:
+        return False
+    value = data.get("step2_output")
+    if not isinstance(value, str) or not value or not os.path.isabs(value):
+        return False
+    if os.path.isdir(value):
+        return False
+    candidate = os.path.join(workspace_root,
+                             os.path.basename(os.path.normpath(value)))
+    if candidate == value or not os.path.isdir(candidate):
+        return False
+    data["step2_output"] = candidate
+    return True
+
+
 @dataclass
 class TaskInfo:
     """单个任务的信息。"""
@@ -151,6 +195,12 @@ class TaskInfo:
     def __post_init__(self):
         if not self.created_at:
             self.created_at = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        # 落盘时工作区内的路径是相对路径，这里统一还原成绝对路径，
+        # 保证内存中的任务对象始终可直接使用（TaskInfo(**json) 同样适用）。
+        for key in TASK_PATH_FIELDS:
+            value = getattr(self, key)
+            if isinstance(value, str) and value:
+                setattr(self, key, _from_stored_path(value, self.workspace_root))
 
     # 目录路径
     @property
@@ -174,7 +224,12 @@ class TaskInfo:
         return os.path.join(self.task_dir, "task.json")
 
     def to_dict(self) -> dict:
-        return asdict(self)
+        data = asdict(self)
+        for key in TASK_PATH_FIELDS:
+            value = data.get(key)
+            if isinstance(value, str) and value:
+                data[key] = _to_stored_path(value, self.workspace_root)
+        return data
 
     def save(self) -> bool:
         """将任务状态持久化到 task.json，返回是否保存成功。"""
@@ -209,19 +264,28 @@ class TaskInfo:
         return [self.step1_status, self.step2_status, self.step3_status][step - 1]
 
     def set_step_status(self, step: int, status: str):
-        if step == 1: self.step1_status = status
-        elif step == 2: self.step2_status = status
-        elif step == 3: self.step3_status = status
+        if step == 1:
+            self.step1_status = status
+        elif step == 2:
+            self.step2_status = status
+        elif step == 3:
+            self.step3_status = status
 
     def set_step_output(self, step: int, output: str):
-        if step == 1: self.step1_output = output
-        elif step == 2: self.step2_output = output
-        elif step == 3: self.step3_output = output
+        if step == 1:
+            self.step1_output = output
+        elif step == 2:
+            self.step2_output = output
+        elif step == 3:
+            self.step3_output = output
 
     def set_step_error(self, step: int, error: str):
-        if step == 1: self.step1_error = error
-        elif step == 2: self.step2_error = error
-        elif step == 3: self.step3_error = error
+        if step == 1:
+            self.step1_error = error
+        elif step == 2:
+            self.step2_error = error
+        elif step == 3:
+            self.step3_error = error
 
     def reset_from(self, step: int):
         """输入变化或显式重跑时，使本步及其下游结果失效。保留磁盘文件。"""
@@ -501,7 +565,7 @@ class TaskQueue(QObject):
         self.tts_config = tts_config
         self.tasks: list = []            # 所有叶子任务（散任务 + 组内任务，扁平）
         self.groups: list = []           # List[TaskGroup]
-        self._current: Optional[TaskInfo] = None
+        self._current: TaskInfo | None = None
 
     def restore_tasks(self) -> tuple:
         """从工作区的 task.json 恢复任务和分组，返回(恢复数,忽略数)。"""
@@ -528,6 +592,10 @@ class TaskQueue(QObject):
                 data = {key: value for key, value in data.items() if key in names}
                 data["workspace_root"] = self.workspace_root
                 repaired = _normalize_task_paths(data)
+                # 换盘/换目录后残留的旧绝对路径先按目录名兜底改写，
+                # 否则下面的失效判定会把已完成的配音直接重置掉。
+                repaired = _rebase_stale_workspace_paths(
+                    data, self.workspace_root) or repaired
                 task = TaskInfo(**data)
                 if self._reconcile_restored_task(task) or repaired:
                     task.save()
@@ -687,7 +755,7 @@ class TaskQueue(QObject):
         self.group_added.emit(group)
         return group
 
-    def get_group(self, group_id: str) -> Optional[TaskGroup]:
+    def get_group(self, group_id: str) -> TaskGroup | None:
         for g in self.groups:
             if g.group_id == group_id:
                 return g
@@ -806,13 +874,13 @@ class TaskQueue(QObject):
         self.current_changed.emit(None)
         return deleted_dirs
 
-    def get_task(self, task_id: str) -> Optional[TaskInfo]:
+    def get_task(self, task_id: str) -> TaskInfo | None:
         for t in self.tasks:
             if t.task_id == task_id:
                 return t
         return None
 
-    def set_current(self, task_id: Optional[str]):
+    def set_current(self, task_id: str | None):
         if task_id is None:
             self._current = None
         else:
@@ -820,7 +888,7 @@ class TaskQueue(QObject):
         self.current_changed.emit(self._current)
 
     @property
-    def current(self) -> Optional[TaskInfo]:
+    def current(self) -> TaskInfo | None:
         return self._current
 
     def update_task(self, task: TaskInfo):

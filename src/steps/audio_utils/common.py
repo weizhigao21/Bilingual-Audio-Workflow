@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """混音工具库的公共依赖：numpy 探测、日志与声道检测共享线程池。"""
 import logging
 import threading

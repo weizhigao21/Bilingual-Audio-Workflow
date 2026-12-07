@@ -7,8 +7,8 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PyQt6.QtWidgets import QApplication
 
 from src.config import DEFAULT_CONFIG
-from src.widgets.mixer_panel import MixerConfigPanel
 from src.widgets.mix_metadata_settings import MixMetadataSettingsDialog
+from src.widgets.mixer_panel import MixerConfigPanel
 
 
 class _Config:

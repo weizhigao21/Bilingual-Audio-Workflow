@@ -1,13 +1,20 @@
-import os
-import sys
-import sqlite3
-import shutil
 import hashlib
-import threading
+import logging
+import os
+import shutil
+import sqlite3
+import sys
 import tempfile
+import threading
 import time
 
 from . import perf
+
+logger = logging.getLogger(__name__)
+
+# clear_cache 兜底清扫时，修改时间在窗口内的文件视为"正在写入"，不动它，
+# 避免误删其他合成线程刚落盘、尚未登记进索引的音频。
+_SWEEP_GRACE_SECONDS = 600
 
 
 def get_resource_path(relative_path):
@@ -29,6 +36,12 @@ CACHE_DB_PATH = get_resource_path(
 
 class AudioCache:
     """SQLite + 文件双缓存。
+
+    路径约定（2026-12-07 P0-1 修复）：
+    - ``audio_path`` 只存**文件名**，读取时用 ``CACHE_DIR`` 拼接。项目整体换盘
+      （G: → E:）或从源码切到打包目录时，索引不再整库失效。
+    - 打开数据库时执行一次幂等迁移：历史绝对路径只要对应文件仍在当前缓存目录，
+      就改写成文件名；文件不在当前目录的行保持原值，由读取路径按缺失处理。
 
     性能约定（2026-11-05 P0-1）：
     - ``use_count`` 只是界面展示用的统计字段，命中路径**不做 UPDATE/commit**，
@@ -107,6 +120,50 @@ class AudioCache:
             )
         """)
         conn.commit()
+        self._migrate_paths()
+
+    @staticmethod
+    def _resolve_path(stored):
+        """把库里的 audio_path 解析成当前磁盘上的真实路径。
+
+        新数据只存文件名；历史绝对路径先按文件名回到当前缓存目录，找不到才
+        原样返回（交给调用方按"文件缺失"处理）。
+        """
+        if not stored:
+            return ""
+        if not os.path.isabs(stored):
+            return os.path.join(CACHE_DIR, stored)
+        candidate = os.path.join(CACHE_DIR, os.path.basename(stored))
+        return candidate if os.path.isfile(candidate) else stored
+
+    def _migrate_paths(self):
+        """把历史绝对路径改写为文件名（幂等）；返回改写行数。
+
+        只改"文件确实在当前缓存目录"的行，绝不凭猜测改写或删除索引，
+        因此迁移失败也不会丢缓存；已是文件名的行天然跳过。
+        """
+        with self._lock:
+            conn = self._get_conn()
+            rows = conn.execute(
+                "SELECT text_hash, audio_path FROM audio_cache"
+            ).fetchall()
+            updates = []
+            for text_hash, stored in rows:
+                name = os.path.basename(stored) if stored else ""
+                if not name or name == stored:
+                    continue
+                if not os.path.isfile(os.path.join(CACHE_DIR, name)):
+                    continue
+                updates.append((name, text_hash))
+            if updates:
+                conn.executemany(
+                    "UPDATE audio_cache SET audio_path = ? WHERE text_hash = ?",
+                    updates,
+                )
+                conn.commit()
+        if updates:
+            logger.info("缓存索引路径迁移：%d 条改为相对缓存目录", len(updates))
+        return len(updates)
 
     def get_text_hash(self, text, model_name="", source_version=""):
         content = f"{text}|{model_name}|{source_version}"
@@ -132,7 +189,7 @@ class AudioCache:
             perf.COUNTERS.incr("cache_miss")
             return None
 
-        audio_path = row[0]
+        audio_path = self._resolve_path(row[0])
         # 文件校验是磁盘 I/O，移出锁外，命中路径因此完全没有写事务。
         if os.path.isfile(audio_path) and os.path.getsize(audio_path) > 0:
             perf.COUNTERS.incr("cache_hit")
@@ -177,13 +234,18 @@ class AudioCache:
                     ON CONFLICT(text_hash) DO UPDATE SET
                     audio_path=excluded.audio_path, file_size=excluded.file_size,
                     model_name=excluded.model_name, api_url=excluded.api_url""",
-                    (text_hash, text, cache_file, model_name, api_url, file_size),
+                    # 只存文件名：缓存目录整体迁移后索引依然有效
+                    (text_hash, text, os.path.basename(cache_file),
+                     model_name, api_url, file_size),
                 )
                 # 这是缓存索引数据，必须立即落盘，不能等 close()。
                 conn.commit()
             perf.COUNTERS.incr("cache_write")
             return True
-        except Exception:
+        except Exception as exc:
+            # 写缓存失败不影响合成主流程，但必须留痕：静默失败会让"缓存不命中"
+            # 这类问题长期无人察觉（2026-12-07 体检发现的历史故障即属此类）。
+            logger.warning("写入音频缓存失败: %s", exc)
             return False
         finally:
             if temp_path and os.path.exists(temp_path):
@@ -207,9 +269,11 @@ class AudioCache:
     def clear_cache(self):
         with self._lock:
             conn = self._get_conn()
-            files_to_delete = [
-                row[0] for row in conn.execute("SELECT audio_path FROM audio_cache")
-            ]
+            files_to_delete = []
+            for row in conn.execute("SELECT audio_path FROM audio_cache"):
+                path = self._resolve_path(row[0])
+                if path and path not in files_to_delete:
+                    files_to_delete.append(path)
             conn.execute("DELETE FROM audio_cache")
             deleted_count = len(files_to_delete)
             self._pending_uses.clear()
@@ -222,7 +286,39 @@ class AudioCache:
                 try:
                     os.remove(file_path)
                     deleted_files += 1
-                except Exception:
-                    pass
+                except OSError as exc:
+                    logger.warning("删除缓存文件失败: %s - %s", file_path, exc)
+
+        # 兜底：索引与文件脱钩时（例如历史绝对路径已失效），目录里的残留文件
+        # 也要清掉，否则"清除缓存"删完索引却释放不出磁盘空间。
+        deleted_files += self._sweep_unindexed()
 
         return deleted_count, deleted_files
+
+    @staticmethod
+    def _sweep_unindexed():
+        """清理缓存目录里未被索引引用的残留文件，返回删除数量。
+
+        跳过两类文件：正在写入的临时文件（``.cache-`` 前缀）与刚写入不久、
+        可能尚未登记进索引的音频（保护窗口内）。
+        """
+        try:
+            names = os.listdir(CACHE_DIR)
+        except OSError:
+            return 0
+        now = time.time()
+        removed = 0
+        for name in names:
+            if name.startswith(".cache-"):
+                continue
+            path = os.path.join(CACHE_DIR, name)
+            try:
+                if not os.path.isfile(path):
+                    continue
+                if now - os.path.getmtime(path) < _SWEEP_GRACE_SECONDS:
+                    continue
+                os.remove(path)
+                removed += 1
+            except OSError as exc:
+                logger.warning("清理缓存残留失败: %s - %s", path, exc)
+        return removed

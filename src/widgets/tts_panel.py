@@ -1,19 +1,25 @@
-# -*- coding: utf-8 -*-
 """配音配置面板与 API 服务器列表编辑对话框（声笺风格）。
 
 模式使用紧凑分段按钮切换（Edge TTS / API 服务器），选中项白底细边框；
 两组参数分别放在白色设置卡片中。修改配置后自动保存并发出 config_changed。
 """
-from PyQt6.QtWidgets import (
-    QCheckBox, QComboBox, QDialog, QHBoxLayout, QLabel, QPushButton,
-    QSpinBox, QStackedWidget, QVBoxLayout, QWidget
-)
 from PyQt6.QtCore import pyqtSignal
+from PyQt6.QtWidgets import (
+    QCheckBox,
+    QComboBox,
+    QDialog,
+    QHBoxLayout,
+    QLabel,
+    QPushButton,
+    QSpinBox,
+    QVBoxLayout,
+    QWidget,
+)
 
 from ..steps.tts_cache import AudioCache
 from .common import EDGE_TTS_VOICES, RATE_PRESETS, VOLUME_PRESETS
 from .local_voice_picker import VoicePicker
-from .settings_group import SettingsGroup, SegmentedControl
+from .settings_group import SegmentedControl, SettingsGroup
 
 
 class TTSConfigPanel(QWidget):
@@ -232,6 +238,7 @@ class TTSConfigPanel(QWidget):
     def _on_test_all_apis(self):
         """测试所有 API 服务器，逐个刷新状态并写入日志。"""
         from PyQt6.QtWidgets import QMessageBox
+
         from ..steps.tts_utils import test_api_server
         apis = self.config.tts_cfg.get("api_configs", [])
         if not apis:
@@ -323,8 +330,10 @@ class ApiConfigDialog(QDialog):
 
     def _build_ui(self):
         from PyQt6.QtWidgets import (
-            QAbstractItemView, QDialogButtonBox, QHeaderView,
-            QTableWidget, QTableWidgetItem, QVBoxLayout
+            QAbstractItemView,
+            QHeaderView,
+            QTableWidget,
+            QVBoxLayout,
         )
         layout = QVBoxLayout(self)
         layout.setContentsMargins(20, 18, 20, 16)
@@ -384,7 +393,6 @@ class ApiConfigDialog(QDialog):
             self.table.setItem(i, 4, QTableWidgetItem(api.get("status", "unknown")))
 
     def _on_add(self):
-        from PyQt6.QtWidgets import QTableWidgetItem
         self._apis.append({"name": "新服务器", "url": "http://", "model": "",
                            "model_tag": "", "status": "unknown"})
         self._refresh_table()
@@ -399,6 +407,7 @@ class ApiConfigDialog(QDialog):
     def _on_test_all(self):
         """逐个测试所有 API 服务器并更新状态列。"""
         from PyQt6.QtWidgets import QApplication, QMessageBox, QTableWidgetItem
+
         from ..steps.tts_utils import test_api_server
         for i, api in enumerate(self._apis):
             url = api.get("url", "")

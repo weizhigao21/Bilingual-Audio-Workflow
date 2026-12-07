@@ -1,11 +1,16 @@
-# -*- coding: utf-8 -*-
 """混音成品信息编辑器；重封装在后台线程进行。"""
 import os
 
 from PyQt6.QtCore import Qt, QThread
 from PyQt6.QtWidgets import (
-    QDialog, QDialogButtonBox, QFormLayout, QLabel, QLineEdit,
-    QMessageBox, QTextEdit, QVBoxLayout,
+    QDialog,
+    QDialogButtonBox,
+    QFormLayout,
+    QLabel,
+    QLineEdit,
+    QMessageBox,
+    QTextEdit,
+    QVBoxLayout,
 )
 
 from ..ui_theme import repolish

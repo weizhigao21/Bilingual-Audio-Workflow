@@ -1,12 +1,16 @@
-# -*- coding: utf-8 -*-
 """主窗口 Mixin：任务/文件夹组选择、面板刷新与任务管理。"""
 import os
 
 from PyQt6.QtWidgets import QMessageBox
 
 from ..task_manager import (
-    TaskInfo, TaskGroup,
-    STEP_PENDING, STEP_RUNNING, STEP_DONE, STEP_FAILED, STEP_SKIPPED
+    STEP_DONE,
+    STEP_FAILED,
+    STEP_PENDING,
+    STEP_RUNNING,
+    STEP_SKIPPED,
+    TaskGroup,
+    TaskInfo,
 )
 from ..ui_theme import repolish
 from ..widgets.common import STATUS_TEXT
@@ -88,7 +92,6 @@ class TaskMixin:
 
     def _show_group_summary(self, group: TaskGroup):
         """在右侧面板显示文件夹组 / 子目录的汇总状态。"""
-        done = group.done_count()
         total = len(group.tasks)
         failed = sum(1 for t in group.tasks
                      if any(t.step_status(s) == STEP_FAILED for s in (1, 2, 3)))
@@ -559,7 +562,7 @@ class TaskMixin:
             self._on_batch_stop()
             return
         stopped = False
-        for step, worker in self._workers.items():
+        for worker in self._workers.values():
             if worker is not None:
                 worker.stop()
                 stopped = True

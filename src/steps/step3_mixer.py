@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """步骤3：混音。
 
 在 QThread 中执行完整的混音流程（提取音轨→加载配音→混音→导出）。
@@ -7,36 +6,34 @@
     - MixerWorker: 单任务串行混音
     - MixerBatchWorker: 多任务并行混音（ThreadPoolExecutor）
 """
-import os
-import wave
 import audioop
-import threading
+import os
 import tempfile
+import threading
+import wave
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 from PyQt6.QtCore import QThread, pyqtSignal
 
 from ..config import WorkflowConfig
 from ..task_manager import TaskInfo
-from pydub import AudioSegment
-from .audio_utils import (
-    get_mix_audio_files,
-    detect_angles_parallel,
-    mix_with_numpy,
-    extract_audio_from_video,
-    replace_audio_in_video,
-    export_audio_ffmpeg,
-    resample_audio,
-    clear_mix_cache,
-    angles_from_config,
-)
-from .audio_utils.ffmpeg_utils import probe_audio
-from .audio_utils.decode import load_audio_segment
-from .stream_mixer import mix_streaming_task
-from .audio_metadata import mix_metadata_options, remember_mix_metadata
-from .output_paths import planned_mix_output
 from . import perf
-
+from .audio_metadata import mix_metadata_options, remember_mix_metadata
+from .audio_utils import (
+    angles_from_config,
+    clear_mix_cache,
+    detect_angles_parallel,
+    export_audio_ffmpeg,
+    extract_audio_from_video,
+    get_mix_audio_files,
+    mix_with_numpy,
+    replace_audio_in_video,
+    resample_audio,
+)
+from .audio_utils.decode import load_audio_segment
+from .audio_utils.ffmpeg_utils import probe_audio
+from .output_paths import planned_mix_output
+from .stream_mixer import mix_streaming_task
 
 VIDEO_EXTENSIONS = {".mp4", ".mkv", ".avi", ".mov", ".flv", ".wmv", ".webm", ".ts"}
 

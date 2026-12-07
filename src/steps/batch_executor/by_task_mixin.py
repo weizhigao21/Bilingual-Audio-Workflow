@@ -1,6 +1,5 @@
-# -*- coding: utf-8 -*-
 """批量执行器 Mixin：按任务遍历模式。"""
-from ...task_manager import STEP_RUNNING, STEP_DONE, STEP_SKIPPED
+from ...task_manager import STEP_DONE, STEP_RUNNING, STEP_SKIPPED
 
 
 class ByTaskMixin:
@@ -32,7 +31,7 @@ class ByTaskMixin:
                 task.step_status(s) == STEP_RUNNING for s in (1, 2, 3)
             )
             if has_running:
-                self.log_signal.emit(f"[批量] 任务有正在运行的步骤，跳过")
+                self.log_signal.emit("[批量] 任务有正在运行的步骤，跳过")
                 skipped += 1
                 self.task_finished.emit(task.task_id, False)
                 continue

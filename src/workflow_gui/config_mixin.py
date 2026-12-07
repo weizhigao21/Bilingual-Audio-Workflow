@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """主窗口 Mixin：全局配置与三个步骤的配置对话框。
 
 按 UI_STYLE.md「设置页分组」：顶部使用下划线标签（常规/字幕提取/配音/
@@ -10,14 +9,24 @@ import os
 
 from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtWidgets import (
-    QCheckBox, QDialog, QHBoxLayout, QLabel, QMessageBox, QPushButton,
-    QScrollArea, QSpinBox, QStackedWidget, QTabBar, QVBoxLayout, QWidget
+    QCheckBox,
+    QDialog,
+    QHBoxLayout,
+    QLabel,
+    QMessageBox,
+    QPushButton,
+    QScrollArea,
+    QSpinBox,
+    QStackedWidget,
+    QTabBar,
+    QVBoxLayout,
+    QWidget,
 )
 
-from ..config import SetupDialog, WorkflowConfig
+from ..config import WorkflowConfig
 from ..task_manager import STEP_DONE, STEP_SKIPPED
 from ..ui_theme import WheelScrollGuard, repolish
-from ..widgets import TTSConfigPanel, MixerConfigPanel, WhisperConfigPanel
+from ..widgets import MixerConfigPanel, TTSConfigPanel, WhisperConfigPanel
 from ..widgets.settings_group import PathRow, SettingsGroup
 
 
@@ -328,7 +337,7 @@ class ConfigDialogMixin:
     def _on_tts_config_changed(self):
         """配音配置变化时记录日志。"""
         from ..steps.tts_profile import profile_matches
-        from ..task_manager import STEP_DONE, STEP_SKIPPED, STEP_PENDING
+        from ..task_manager import STEP_DONE, STEP_PENDING, STEP_SKIPPED
         for task in self.task_queue.tasks:
             if task.custom_mix_folder or task.step2_status not in (STEP_DONE, STEP_SKIPPED):
                 continue

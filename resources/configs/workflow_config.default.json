@@ -1,14 +1,14 @@
 {
+  "setup_completed": false,
   "subprojects": {
-    "whisper_dir": "F:/faster_whisper_transwithai_windows_cu122-chickenrice"
+    "whisper_dir": ""
   },
-  "workspace_dir": "G:\\code\\双语音声工作流\\workspace",
   "whisper": {
     "device": "auto",
-    "compute_type": "float16",
+    "compute_type": "auto",
     "sub_formats": "lrc",
-    "audio_suffixes": "wav,flac,mp3,mp4,mkv,avi,mov",
-    "enable_batching": true,
+    "audio_suffixes": "mp3,wav,flac,m4a,aac,ogg,wma,mp4,mkv,avi,mov,webm,flv,wmv,ts",
+    "enable_batching": false,
     "overwrite": false,
     "vad_threshold": 0.5,
     "vad_min_silence_duration_ms": 500,
@@ -23,60 +23,63 @@
     "edge_voice": "zh-CN-XiaoxiaoNeural",
     "edge_rate": "+0%",
     "edge_volume": "+0%",
-    "edge_threads": 12,
+    "filter_pure_number_lines": false,
+    "edge_threads": 8,
     "edge_max_concurrent": 8,
     "pipeline_tts_workers": 2,
     "use_bulk_api": true,
-    "bulk_batch_size": 5,
-    "use_multi_api": true,
+    "bulk_batch_size": 20,
+    "use_multi_api": false,
     "current_api_index": 0,
     "api_configs": [
       {
         "name": "本地服务器",
         "url": "http://127.0.0.1:8000",
         "model": "八重神子_ZH",
+        "model_tag": "",
         "status": "success"
-      },
-      {
-        "name": "新服务器",
-        "url": "http://127.0.0.1:8001",
-        "model": "八重神子_ZH",
-        "status": "success"
-      },
-      {
-        "name": "本地配音工作台 · IndexTTS2.5",
-        "url": "http://127.0.0.1:8765",
-        "model": "index-2.5-q8-voice1@5573057c5765",
-        "model_tag": "5573057c5765e7f9f4ae4fd0b86df02b60af17e803724736ac0a71c25519185b",
-        "status": "unknown"
       }
     ]
   },
   "mixer": {
-    "volume_db": 2.0,
-    "output_format": "mp3",
-    "export_preset": "high",
-    "audio_bitrate": "256k",
+    "volume_db": 0.0,
+    "output_format": "mp4",
+    "export_preset": "standard",
+    "audio_bitrate": "192k",
     "audio_sample_rate": 44100,
     "audio_channels": 2,
     "wav_bit_depth": 16,
-    "use_gpu": true,
     "channel_detect": true,
     "align_onset": true,
     "content_alignment": false,
+    "fit_clip_to_gap": true,
+    "fit_clip_max_speed": 2.0,
     "auto_volume": "fixed",
-    "add_suffix": false,
+    "peak_mode": "peak",
+    "high_quality_resample": true,
+    "add_suffix": true,
     "skip_existing": true,
     "output_folder": "",
-    "output_folder_prefix": true,
+    "output_folder_prefix": false,
     "thread_count": 4,
+    "streaming_threshold_minutes": 20,
     "enable_batch_parallel": true,
-    "folder_prefix": true,
-    "channel_map": {
-      "left": 155,
-      "both": 135,
-      "right": 25
+    "folder_prefix": false,
+    "channel_separation": 45,
+    "channel_center_bias": 30,
+    "metadata_enabled": true,
+    "metadata_fields": {
+      "title": true,
+      "artist": true,
+      "album": true,
+      "comment": true,
+      "version": true
     },
-    "pipeline_mix_workers": 1
+    "metadata_values": {
+      "title": "{文件名}",
+      "artist": "",
+      "album": "",
+      "comment": ""
+    }
   }
 }

@@ -1,10 +1,10 @@
+import logging
 import os
 import time
-import logging
-from logging.handlers import RotatingFileHandler
 from datetime import datetime
-from .tts_cache import get_resource_path
+from logging.handlers import RotatingFileHandler
 
+from .tts_cache import get_resource_path
 
 LOG_DIR = get_resource_path(os.path.join("resources", "logs"))
 os.makedirs(LOG_DIR, exist_ok=True)

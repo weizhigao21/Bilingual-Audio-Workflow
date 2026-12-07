@@ -1,10 +1,9 @@
-# -*- coding: utf-8 -*-
 """文件夹自动导入的数据规划、字幕匹配与安全过滤。"""
 import os
 from dataclasses import dataclass
 
-from .task_manager import TaskQueue, generated_import_reason
 from .steps.output_paths import planned_mix_output
+from .task_manager import TaskQueue, generated_import_reason
 
 
 def _inside(path, directory):

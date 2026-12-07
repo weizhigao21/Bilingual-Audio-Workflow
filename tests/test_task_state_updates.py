@@ -10,16 +10,22 @@ from unittest.mock import MagicMock, patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PyQt6.QtCore import QThread, Qt, pyqtSignal
+from PyQt6.QtCore import Qt, QThread, pyqtSignal
 from PyQt6.QtWidgets import QApplication, QLabel, QPushButton, QWidget
 
-from src.task_manager import (
-    TaskGroup, TaskInfo, TaskQueue, STEP_DONE, STEP_FAILED,
-    STEP_PENDING, STEP_RUNNING, STEP_SKIPPED,
-)
 from src.steps.batch_executor import BatchExecutor
 from src.steps.step2_tts import TTSBridgeWorker
 from src.steps.step3_mixer import mix_single_task
+from src.task_manager import (
+    STEP_DONE,
+    STEP_FAILED,
+    STEP_PENDING,
+    STEP_RUNNING,
+    STEP_SKIPPED,
+    TaskGroup,
+    TaskInfo,
+    TaskQueue,
+)
 from src.widgets.step_panel import StepPanel
 from src.widgets.task_list import TaskListWidget
 from src.workflow_gui.batch_mixin import BatchMixin
@@ -353,10 +359,12 @@ class TaskStateTests(unittest.TestCase):
                 executor = BatchExecutor([task], [2, 3], config, order=order)
                 states, results = [], []
                 executor.task_updated.connect(
-                    lambda _: states.append((task.step2_status, task.step3_status)),
+                    lambda _, task=task, states=states: states.append(
+                        (task.step2_status, task.step3_status)),
                     Qt.ConnectionType.DirectConnection)
-                executor.finished_signal.connect(lambda *v: results.append(v),
-                                                  Qt.ConnectionType.DirectConnection)
+                executor.finished_signal.connect(
+                    lambda *v, results=results: results.append(v),
+                    Qt.ConnectionType.DirectConnection)
                 with patch.object(executor, "_create_worker",
                                   side_effect=lambda t, s: Worker(str(self.clips) if s == 2 else str(self.mixed))):
                     executor.start()

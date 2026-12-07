@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """片段快速解码（P1-1）：优先 soundfile 进程内解码，失败回退 pydub/ffmpeg。
 
 背景：``AudioSegment.from_file(文件对象)`` 不带 format 时，pydub 对**任意**
@@ -22,8 +21,8 @@ try:
 except Exception:  # pragma: no cover - 依赖缺失时静默回退
     _sf = None
 
-from .common import logger
 from .. import perf
+from .common import logger
 
 
 def soundfile_available():

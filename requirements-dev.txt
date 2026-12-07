@@ -1,0 +1,7 @@
+# 开发/测试/打包依赖
+-r requirements.txt
+
+pytest>=8.0           # 实测 9.1.1
+pytest-qt>=4.4        # 实测 4.5.0
+pyinstaller>=6.0      # 实测 6.22.3
+ruff>=0.6             # 实测 0.17.1

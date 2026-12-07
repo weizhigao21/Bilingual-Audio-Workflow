@@ -1,7 +1,6 @@
 """将 infer.exe 的逐文件日志换算为整批、单调递增的识别进度。"""
 import re
 
-
 _START = re.compile(r"正在翻译[（(](\d+)/(\d+)[）)]")
 _VAD = re.compile(r"VAD进度[：:].*?[（(](\d+(?:\.\d+)?)%")
 _DURATION = re.compile(r"时长[：:]\s*([^→]+)\s*→")

@@ -1,21 +1,21 @@
 import hashlib
 import os
-from pathlib import Path
 import tempfile
 import threading
 import unittest
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
+
 from PyQt6.QtCore import Qt
 
+from src import config as config_module
+from src import task_manager
 from src.steps import tts_cache, tts_utils
 from src.steps.tts_profile import profile_key, profile_matches, save_profile
 from src.steps.tts_worker import TTSWorker
-from src.task_manager import (create_task, TaskQueue, STEP_DONE,
-                              STEP_PENDING, STEP_SKIPPED)
-from src import config as config_module
-from src import task_manager
+from src.task_manager import STEP_DONE, STEP_PENDING, STEP_SKIPPED, TaskQueue, create_task
 from src.workflow_gui.config_mixin import ConfigDialogMixin
 
 
@@ -164,6 +164,7 @@ class TTSProfileTests(unittest.TestCase):
     def test_config_dialog_actually_wires_tts_change_handler(self):
         """回归：处理器有实现、有单测，却从未被设置弹窗连接（线上失效）。"""
         from PyQt6.QtWidgets import QDialog
+
         from src.workflow_gui import config_mixin
         host = SimpleNamespace(
             config=SimpleNamespace(

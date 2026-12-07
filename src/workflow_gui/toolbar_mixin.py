@@ -1,12 +1,11 @@
-# -*- coding: utf-8 -*-
 """主窗口 Mixin：工具栏动作、文件夹扫描与文件拖拽分发。"""
 import os
 
 from PyQt6.QtWidgets import QFileDialog, QMessageBox
 
-from ..task_manager import TaskQueue, STEP_DONE, STEP_RUNNING
 from ..folder_import import build_folder_import_plan, find_matching_subtitle
-from .common import VIDEO_EXTS, SUBTITLE_EXTS, MIX_AUDIO_EXTS
+from ..task_manager import STEP_DONE, STEP_RUNNING
+from .common import MIX_AUDIO_EXTS, SUBTITLE_EXTS, VIDEO_EXTS
 
 
 class ToolbarMixin:

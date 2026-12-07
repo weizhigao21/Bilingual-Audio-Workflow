@@ -1,9 +1,6 @@
-# -*- coding: utf-8 -*-
 """短暂浮动提示（声笺风格：轻量操作结果用浮动提示，不打断操作）。"""
 from PyQt6.QtCore import QPropertyAnimation, Qt, QTimer
-from PyQt6.QtWidgets import (
-    QGraphicsOpacityEffect, QHBoxLayout, QLabel, QWidget
-)
+from PyQt6.QtWidgets import QGraphicsOpacityEffect, QHBoxLayout, QLabel
 
 from ..ui_theme import StyledWidget
 

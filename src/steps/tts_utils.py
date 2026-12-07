@@ -1,21 +1,26 @@
-import os
-import re
-import time
-import ctypes
-import random
-import requests
-import shutil
 import asyncio
-import threading
+import ctypes
+import os
+import random
+import re
+import shutil
 import tempfile
-import edge_tts
+import threading
+import time
 from concurrent.futures import (
-    FIRST_COMPLETED, Future, ThreadPoolExecutor, wait,
+    FIRST_COMPLETED,
+    Future,
+    ThreadPoolExecutor,
+    wait,
 )
+
+import edge_tts
+import requests
+
 from . import perf
+from .local_voice_client import generate_local_tasks, is_local_service
 from .tts_logger import logger
 from .tts_profile import api_cache_model
-from .local_voice_client import is_local_service, generate_local_tasks
 
 ES_CONTINUOUS = 0x80000000
 ES_SYSTEM_REQUIRED = 0x00000001
@@ -423,7 +428,7 @@ def tts_bulk_task(tasks, api_url, model_name, audio_cache, model_tag="", cancel_
         local_results = generate_local_tasks(_get_session(), api_url, model_name, uncached_tasks,
                                              audio_cache, cache_model, generate_filename, _download_audio,
                                              cancel_check=cancel_check, workflow_context=workflow_context)
-        for index, result in zip(uncached_indices, local_results):
+        for index, result in zip(uncached_indices, local_results, strict=False):
             results[index] = result
         return results
 
@@ -487,7 +492,7 @@ def tts_bulk_task(tasks, api_url, model_name, audio_cache, model_tag="", cancel_
             executor = ThreadPoolExecutor(max_workers=5)
             cancelled_during_download = False
             try:
-                for i, audio_url in zip(unique_first, audio_urls):
+                for i, audio_url in zip(unique_first, audio_urls, strict=False):
                     idx, timestamp, text, save_dir, _ = uncached_tasks[i]
                     save_path = generate_filename(idx, timestamp, text, save_dir)
                     # wrap 把当前线程的 PerfTimer 带进下载线程，TTS请求耗时不丢账
@@ -560,13 +565,13 @@ def tts_bulk_task(tasks, api_url, model_name, audio_cache, model_tag="", cancel_
         return results
     except requests.exceptions.ConnectionError:
         logger.error(f"批量API连接失败: {api_endpoint}, 回退到逐条模式")
-        for i, task in zip(uncached_indices, uncached_tasks):
+        for i, task in zip(uncached_indices, uncached_tasks, strict=False):
             idx, timestamp, text, save_dir, file_mtime = task
             success, msg = tts_task(idx, timestamp, text, api_url, model_name, save_dir, audio_cache, int(file_mtime), model_tag)
             results[i] = (success, msg)
     except Exception as e:
         logger.error(f"批量API异常: {e}", exc_info=True)
-        for i, task in zip(uncached_indices, uncached_tasks):
+        for i, task in zip(uncached_indices, uncached_tasks, strict=False):
             idx, timestamp, text, save_dir, file_mtime = task
             save_path = generate_filename(idx, timestamp, text, save_dir)
             file_name = os.path.basename(save_path)

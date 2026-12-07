@@ -1,8 +1,7 @@
-# -*- coding: utf-8 -*-
 """批量执行器 Mixin：单任务单步执行（事件循环等待 / 同步等待两种方式）。"""
 from PyQt6.QtCore import QEventLoop, Qt
 
-from ...task_manager import TaskInfo, STEP_RUNNING
+from ...task_manager import STEP_RUNNING, TaskInfo
 
 
 class SingleStepMixin:

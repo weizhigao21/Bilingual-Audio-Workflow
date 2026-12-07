@@ -1,8 +1,7 @@
-# -*- coding: utf-8 -*-
 """批量执行器 Mixin：按步骤遍历模式（含字幕批量与混音并行批量）。"""
 from PyQt6.QtCore import QEventLoop
 
-from ...task_manager import STEP_RUNNING, STEP_DONE, STEP_SKIPPED, STEP_FAILED
+from ...task_manager import STEP_DONE, STEP_RUNNING, STEP_SKIPPED
 from ..step1_whisper import WhisperBatchWorker
 from ..step3_mixer import MixerBatchWorker
 
@@ -106,7 +105,7 @@ class ByStepMixin:
             return
         # 收集所有需要处理 step1 的任务
         pending_tasks = []
-        for i, task in enumerate(self.tasks):
+        for task in self.tasks:
             if task.task_id in failed_tasks:
                 continue
             status = task.step_status(1)
@@ -202,7 +201,7 @@ class ByStepMixin:
         """步骤3批量并行处理：用 ThreadPoolExecutor 同时混音多个任务。"""
         # 收集所有需要处理 step3 的任务
         pending_tasks = []
-        for i, task in enumerate(self.tasks):
+        for task in self.tasks:
             if task.task_id in failed_tasks:
                 continue
             status = task.step_status(3)
@@ -287,4 +286,4 @@ class ByStepMixin:
         if not self._stop_flag:
             self.progress_signal.emit(total, total, 3)
             self.step_progress_signal.emit(3, 100)
-        self.log_signal.emit(f"[批量] 步骤3 并行批量完成")
+        self.log_signal.emit("[批量] 步骤3 并行批量完成")

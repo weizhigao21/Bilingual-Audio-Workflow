@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """单个步骤的面板组件（声笺风格白色卡片）。
 
 状态驱动形态：
@@ -14,12 +13,16 @@ import subprocess
 from PyQt6.QtCore import Qt, QUrl, pyqtSignal
 from PyQt6.QtGui import QDesktopServices, QFontMetrics
 from PyQt6.QtWidgets import (
-    QFrame, QHBoxLayout, QLabel, QProgressBar, QPushButton, QSizePolicy,
-    QVBoxLayout
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QProgressBar,
+    QPushButton,
+    QSizePolicy,
+    QVBoxLayout,
 )
 
-from ..task_manager import (STEP_DONE, STEP_FAILED, STEP_PENDING,
-                            STEP_RUNNING, STEP_SKIPPED)
+from ..task_manager import STEP_DONE, STEP_FAILED, STEP_PENDING, STEP_RUNNING, STEP_SKIPPED
 from ..ui_theme import PROGRESS_HEIGHT, repolish
 from .common import STATUS_TEXT
 

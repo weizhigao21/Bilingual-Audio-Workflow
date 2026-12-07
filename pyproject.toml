@@ -1,0 +1,25 @@
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# 让裸 `pytest` 也能 import src（否则必须用 `python -m pytest`）
+pythonpath = ["."]
+addopts = "-q"
+filterwarnings = [
+    # pydub 0.25 内部的无效转义序列警告，与本项目无关
+    "ignore::DeprecationWarning:pydub.utils",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+extend-exclude = ["build", "dist", "_preview", ".tts-backup-*"]
+
+[tool.ruff.lint]
+# 先固化"高信号 + 可自动修复"的一组；BLE/S/SIM/RUF 等噪声较多的规则
+# 留作后续分批治理（见 项目健康检查报告-2026-12-07.md P2-1）。
+select = ["E4", "E7", "E9", "F", "I", "B", "UP"]
+
+[tool.ruff.lint.per-file-ignores]
+# 包级再导出不算未使用导入
+"__init__.py" = ["F401"]
+# 测试允许先调整 sys.path 再导入
+"tests/*" = ["E402", "F401"]

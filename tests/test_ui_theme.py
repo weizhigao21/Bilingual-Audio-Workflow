@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """声笺 UI 风格守卫测试（对应 UI_STYLE.md）。
 
 覆盖：
@@ -19,36 +18,70 @@ import os
 import sys
 import unittest
 from pathlib import Path
-from types import SimpleNamespace
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PyQt6.QtCore import QPoint, QPointF, QModelIndex, QTimer, Qt
+from PyQt6.QtCore import QModelIndex, QPoint, QPointF, Qt, QTimer
 from PyQt6.QtGui import QColor, QFont, QFontMetrics, QWheelEvent
-from PyQt6.QtWidgets import (
-    QApplication, QCheckBox, QComboBox, QHBoxLayout, QLabel, QPushButton,
-    QScrollArea, QScrollBar, QStyleOptionViewItem, QTextEdit,
-    QTreeWidgetItem, QVBoxLayout, QWidget,
-)
 from PyQt6.QtTest import QTest
+from PyQt6.QtWidgets import (
+    QApplication,
+    QCheckBox,
+    QComboBox,
+    QHBoxLayout,
+    QLabel,
+    QPushButton,
+    QScrollArea,
+    QScrollBar,
+    QStyleOptionViewItem,
+    QTextEdit,
+    QTreeWidgetItem,
+    QVBoxLayout,
+    QWidget,
+)
 
 from src import ui_theme
 from src.task_manager import (
-    STEP_DONE, STEP_FAILED, STEP_PENDING, STEP_RUNNING, STEP_SKIPPED, TaskInfo,
+    STEP_DONE,
+    STEP_FAILED,
+    STEP_PENDING,
+    STEP_RUNNING,
+    STEP_SKIPPED,
+    TaskInfo,
 )
 from src.ui_theme import (
-    FONT_AUX, FONT_BODY, FONT_FAMILY, FONT_SECTION,
-    FONT_TITLE, LIST_ROW_HEIGHT, LOG_COLORS, PALETTE, PROGRESS_HEIGHT,
-    RADIUS_CONTROL, RADIUS_DIALOG, RADIUS_SETTINGS_CARD, SIDEBAR_WIDTH,
-    StyledWidget, WheelScrollGuard, apply_theme, build_stylesheet,
-    configure_font, repolish, resource_url,
+    FONT_AUX,
+    FONT_BODY,
+    FONT_FAMILY,
+    FONT_SECTION,
+    FONT_TITLE,
+    LIST_ROW_HEIGHT,
+    LOG_COLORS,
+    PALETTE,
+    PROGRESS_HEIGHT,
+    RADIUS_CONTROL,
+    RADIUS_DIALOG,
+    RADIUS_SETTINGS_CARD,
+    SIDEBAR_WIDTH,
+    StyledWidget,
+    WheelScrollGuard,
+    apply_theme,
+    build_stylesheet,
+    configure_font,
+    repolish,
+    resource_url,
 )
 from src.widgets.common import ElidedLabel
 from src.widgets.settings_group import SegmentedControl, SettingsGroup
 from src.widgets.step_panel import StepPanel
 from src.widgets.task_list import (
-    _CHEVRON_SIZE, _GUIDE_COLOR, _SELECTED_BG, TaskListWidget, TaskRowDelegate,
+    _CHEVRON_SIZE,
+    _GUIDE_COLOR,
+    _SELECTED_BG,
+    TaskListWidget,
+    TaskRowDelegate,
 )
 from src.widgets.toast import ToastPopup
 
@@ -1177,8 +1210,9 @@ class TreeConnectorTests(unittest.TestCase):
         apply_theme(cls.app)
 
     def setUp(self):
-        from src.task_manager import TaskQueue, TaskGroup
         from PyQt6.QtWidgets import QTreeWidgetItem
+
+        from src.task_manager import TaskGroup, TaskQueue
         self.folder = TemporaryDirectory()
         self.addCleanup(self.folder.cleanup)
         self.root = Path(self.folder.name)

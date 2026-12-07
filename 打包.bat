@@ -42,10 +42,10 @@ echo [1/5] 使用 Python: %PYCMD%
 echo.
 
 rem ---- 2. 检查运行依赖（缺失时自动安装）----
-%PYCMD% -c "import PyQt6, pydub, numpy, edge_tts, requests" >nul 2>nul
+%PYCMD% -c "import PyQt6, pydub, numpy, edge_tts, requests, soundfile" >nul 2>nul
 if errorlevel 1 (
     echo [2/5] 安装运行依赖 ...
-    %PYCMD% -m pip install PyQt6 pydub numpy edge-tts requests
+    %PYCMD% -m pip install -r requirements.txt
     if errorlevel 1 goto :fail
 ) else (
     echo [2/5] 运行依赖已就绪
@@ -93,7 +93,16 @@ for %%f in ("dist\双语音声工作流\_internal\PyQt6\Qt6\translations\*.qm") do (
     echo %%~nxf | findstr /i "zh_CN" >nul || del /q "%%f" 2>nul
 )
 
-for /d %%d in (dist\old_*) do rmdir /s /q "%%d" 2>nul
+rem 清理历史打包残留：可能被资源管理器/杀软占用，最多重试 3 次，仍失败则提示手动删除
+for /d %%d in (dist\old_*) do (
+    for /l %%i in (1,1,3) do (
+        if exist "%%d" (
+            rmdir /s /q "%%d" 2>nul
+            if exist "%%d" timeout /t 2 /nobreak >nul
+        )
+    )
+    if exist "%%d" echo [警告] 未能删除 %%d，可能被占用，请关闭后手动删除
+)
 
 echo.
 echo ============================================

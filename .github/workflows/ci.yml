@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: ruff
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+      # 与本地验证过的版本保持一致，避免 ruff 新版本新增规则导致非代码原因的失败
+      - run: python -m pip install "ruff==0.17.1"
+      - run: ruff check .
+
+  test:
+    name: pytest (py${{ matrix.python-version }})
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # 源码直接 import audioop，3.13 起需 audioop-lts，故只覆盖 3.10–3.12
+        python-version: ["3.10", "3.12"]
+    env:
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+      - run: python -m pip install --upgrade pip
+      - run: python -m pip install -r requirements-dev.txt
+      # 依赖 ffmpeg 的用例已有 skipUnless 守卫，CI 不安装 ffmpeg
+      - run: python -m pytest tests -p no:cacheprovider

@@ -1,6 +1,5 @@
-# -*- coding: utf-8 -*-
 """主窗口 Mixin：批量执行与全部清空。"""
-from PyQt6.QtWidgets import QMessageBox, QLabel
+from PyQt6.QtWidgets import QLabel, QMessageBox
 
 from ..task_manager import STEP_DONE, STEP_FAILED, STEP_SKIPPED
 from ..ui_theme import repolish
@@ -23,10 +22,9 @@ class BatchMixin:
             QMessageBox.warning(self, "提示", f"步骤 {running} 正在运行中，请先停止。")
             return
 
-        from PyQt6.QtWidgets import (
-            QDialog, QVBoxLayout, QCheckBox, QDialogButtonBox, QHBoxLayout
-        )
-        from ..widgets.settings_group import SettingsGroup, SegmentedControl
+        from PyQt6.QtWidgets import QCheckBox, QDialog, QDialogButtonBox, QVBoxLayout
+
+        from ..widgets.settings_group import SegmentedControl, SettingsGroup
         dialog = QDialog(self)
         dialog.setWindowTitle("批量执行")
         dialog.setMinimumWidth(480)

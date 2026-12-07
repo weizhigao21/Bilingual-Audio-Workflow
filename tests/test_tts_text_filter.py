@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """纯数字字幕过滤规则测试。"""
 import unittest
 

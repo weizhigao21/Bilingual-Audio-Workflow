@@ -1,12 +1,14 @@
-# -*- coding: utf-8 -*-
 """主窗口 Mixin：单步执行、组内逐步执行与步骤信号处理。"""
 import os
 
 from PyQt6.QtWidgets import QMessageBox
 
 from ..task_manager import (
-    TaskInfo, TaskGroup,
-    STEP_PENDING, STEP_RUNNING, STEP_DONE, STEP_FAILED, STEP_SKIPPED
+    STEP_DONE,
+    STEP_RUNNING,
+    STEP_SKIPPED,
+    TaskGroup,
+    TaskInfo,
 )
 
 

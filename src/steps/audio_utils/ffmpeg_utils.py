@@ -1,12 +1,11 @@
-# -*- coding: utf-8 -*-
 """ffmpeg 重采样、音频导出与视频音轨替换。"""
+import audioop
+import json
 import os
 import subprocess
 import tempfile
 import threading
-import json
 import wave
-import audioop
 
 from .. import perf
 

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """配置与日志维护守卫（2026-10-10 复检修复项）。
 
 覆盖两点：
@@ -15,10 +14,13 @@ import unittest
 from unittest.mock import patch
 
 from src.config import (
-    LEGACY_WHISPER_MEDIA_SUFFIXES, WHISPER_MEDIA_SUFFIXES, WorkflowConfig,
+    DEFAULT_CONFIG,
+    LEGACY_WHISPER_MEDIA_SUFFIXES,
+    WHISPER_MEDIA_SUFFIXES,
+    WorkflowConfig,
+    get_default_config_path,
 )
 from src.steps import tts_logger
-
 
 _PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -103,6 +105,39 @@ class LogPurgeTests(unittest.TestCase):
         with open(os.path.join(_PROJECT_ROOT, "main.py"), encoding="utf-8") as handle:
             source = handle.read()
         self.assertIn("purge_old_logs()", source)
+
+
+class ConfigTemplateTests(unittest.TestCase):
+    """真实配置不入库；缺失时以随包模板为起点（2026-12-07 P1-3）。"""
+
+    def test_shipped_template_has_no_machine_specific_keys(self):
+        with open(get_default_config_path(), encoding="utf-8") as handle:
+            template = json.load(handle)
+        self.assertNotIn("workspace_dir", template, "模板不得钉死本机工作区路径")
+        self.assertEqual(template["subprojects"]["whisper_dir"], "")
+        self.assertFalse(template["setup_completed"])
+
+    def test_missing_config_falls_back_to_template_without_writing(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "workflow_config.json")
+            with patch("src.config.get_config_path", return_value=path):
+                config = WorkflowConfig()
+            self.assertFalse(os.path.exists(path), "回退只读，不得顺手写盘")
+            self.assertTrue(config.workspace_dir, "本机相关键由内置默认值补齐")
+            self.assertEqual(config.config["tts"]["edge_voice"],
+                             DEFAULT_CONFIG["tts"]["edge_voice"])
+
+    def test_broken_template_falls_back_to_builtin_defaults(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "workflow_config.json")
+            broken = os.path.join(folder, "workflow_config.default.json")
+            with open(broken, "w", encoding="utf-8") as handle:
+                handle.write("{invalid")
+            with patch("src.config.get_config_path", return_value=path), \
+                    patch("src.config.get_default_config_path", return_value=broken):
+                config = WorkflowConfig()
+            self.assertEqual(config.config["tts"]["edge_threads"],
+                             DEFAULT_CONFIG["tts"]["edge_threads"])
 
 
 class DeadCodeRemovalTests(unittest.TestCase):

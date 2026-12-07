@@ -1,18 +1,26 @@
-# -*- coding: utf-8 -*-
 """左侧任务列表（树形）组件（声笺风格紧凑两行行）。"""
 import os
+
 from PyQt6.QtCore import QPointF, QRect, QSize, Qt, pyqtSignal
 from PyQt6.QtGui import QAction, QColor, QFont, QPainter, QPen, QPolygonF
 from PyQt6.QtWidgets import (
-    QStyledItemDelegate, QStyle, QTreeWidget, QTreeWidgetItem, QMenu,
-    QAbstractItemView
+    QAbstractItemView,
+    QMenu,
+    QStyle,
+    QStyledItemDelegate,
+    QTreeWidget,
+    QTreeWidgetItem,
 )
 
 from ..task_manager import (
-    TaskInfo, TaskGroup, STEP_DONE, STEP_FAILED, STEP_RUNNING, STEP_SKIPPED,
+    STEP_DONE,
+    STEP_FAILED,
+    STEP_SKIPPED,
+    TaskGroup,
+    TaskInfo,
 )
 from ..ui_theme import PALETTE
-from .common import _natural_sort_key, STATUS_TEXT
+from .common import STATUS_TEXT, _natural_sort_key
 
 # 状态圆点颜色（取自主题色板，避免同一语义出现两种绿/橙）
 _STATUS_DOT_COLORS = {

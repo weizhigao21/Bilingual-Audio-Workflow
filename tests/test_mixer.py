@@ -1,6 +1,5 @@
 import json
 import os
-from pathlib import Path
 import shutil
 import subprocess
 import sys
@@ -8,6 +7,7 @@ import tempfile
 import threading
 import time
 import unittest
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -15,18 +15,24 @@ import numpy as np
 from pydub import AudioSegment
 from PyQt6.QtCore import QCoreApplication, Qt
 
-from src.steps.audio_utils.mixing import mix_with_numpy, _finish_mix
-from src.steps.audio_utils.rms import (
-    compute_rms_db, compute_rms_envelope, compute_speech_rms_db,
-    mask_speech_envelope, speech_intervals_from_positions,
-)
-from src.steps.audio_utils.detection import detect_voice_onset
-from src.steps.audio_utils.common import _submit_pan_detection
-from src.steps.audio_utils.ffmpeg_utils import (
-    resample_audio, time_stretch_audio, _run_ffmpeg, export_audio_ffmpeg,
-)
-from src.steps.step3_mixer import mix_single_task, _export_wav_24bit, MixerBatchWorker
 from src.steps.audio_utils import clear_mix_cache
+from src.steps.audio_utils.common import _submit_pan_detection
+from src.steps.audio_utils.detection import detect_voice_onset
+from src.steps.audio_utils.ffmpeg_utils import (
+    _run_ffmpeg,
+    export_audio_ffmpeg,
+    resample_audio,
+    time_stretch_audio,
+)
+from src.steps.audio_utils.mixing import _finish_mix, mix_with_numpy
+from src.steps.audio_utils.rms import (
+    compute_rms_db,
+    compute_rms_envelope,
+    compute_speech_rms_db,
+    mask_speech_envelope,
+    speech_intervals_from_positions,
+)
+from src.steps.step3_mixer import MixerBatchWorker, _export_wav_24bit, mix_single_task
 from src.task_manager import TaskInfo
 
 

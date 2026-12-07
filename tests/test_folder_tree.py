@@ -9,7 +9,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PyQt6.QtWidgets import QApplication, QMessageBox
 
-from src.task_manager import TaskQueue, STEP_DONE
+from src.task_manager import STEP_DONE, TaskQueue
 from src.widgets.task_list import TaskListWidget
 from src.workflow_gui.window import WorkflowMainWindow
 

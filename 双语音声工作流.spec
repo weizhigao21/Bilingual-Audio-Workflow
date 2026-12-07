@@ -13,7 +13,9 @@ a = Analysis(
     datas=[
         # 只打包必要的配置文件，排除运行时生成的缓存/日志
         (os.path.join(BASE_DIR, 'resources', 'configs', 'ui.ico'), os.path.join('resources', 'configs')),
-        (os.path.join(BASE_DIR, 'resources', 'configs', 'workflow_config.json'), os.path.join('resources', 'configs')),
+        # 本机真实配置（workflow_config.json）不入库也不打包，只带默认模板；
+        # 首次运行时由 src/config.py 以模板为起点生成配置。
+        (os.path.join(BASE_DIR, 'resources', 'configs', 'workflow_config.default.json'), os.path.join('resources', 'configs')),
         # 声笺风格 QSS 引用的勾选图标（.spec 排除 Qt6Svg，只能用 PNG）
         (os.path.join(BASE_DIR, 'resources', 'ui'), os.path.join('resources', 'ui')),
     ],

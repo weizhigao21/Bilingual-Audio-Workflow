@@ -11,7 +11,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PyQt6.QtWidgets import QApplication, QCheckBox, QDialog, QLabel, QWidget
 
 from src.config import SetupDialog, WorkflowConfig
-from src.task_manager import TaskInfo, STEP_DONE, STEP_SKIPPED
+from src.task_manager import STEP_DONE, STEP_SKIPPED, TaskInfo
 from src.workflow_gui.batch_mixin import BatchMixin
 from src.workflow_gui.step_mixin import StepMixin
 from src.workflow_gui.task_mixin import TaskMixin

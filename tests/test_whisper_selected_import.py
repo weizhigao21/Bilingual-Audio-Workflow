@@ -6,9 +6,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
+from src.config import LEGACY_WHISPER_MEDIA_SUFFIXES, WHISPER_MEDIA_SUFFIXES, WorkflowConfig
 from src.steps.step1_whisper import WhisperBatchWorker, WhisperWorker
-from src.config import (WorkflowConfig, LEGACY_WHISPER_MEDIA_SUFFIXES,
-                        WHISPER_MEDIA_SUFFIXES)
 from src.task_manager import TaskInfo
 
 
@@ -134,11 +133,11 @@ class WhisperSelectedImportTests(unittest.TestCase):
                     self.stdout = self.lines()
 
                 def lines(self):
-                    yield '正在翻译（1/2）：01.mp3\n'.encode('utf-8')
-                    yield '正在写入：01.lrc\n'.encode('utf-8')
+                    yield '正在翻译（1/2）：01.mp3\n'.encode()
+                    yield '正在写入：01.lrc\n'.encode()
                     observations.append(len(results))  # 还未写盘时不能提早派发。
                     paths[0].with_suffix('.lrc').write_text('complete', encoding='utf-8')
-                    yield '正在翻译（2/2）：02.mp3\n'.encode('utf-8')
+                    yield '正在翻译（2/2）：02.mp3\n'.encode()
                     observations.append([task_id for task_id, _, _ in results])
                     paths[1].with_suffix('.lrc').write_text('complete', encoding='utf-8')
 

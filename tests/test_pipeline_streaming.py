@@ -5,10 +5,10 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from PyQt6.QtCore import QCoreApplication, QThread, Qt, pyqtSignal
+from PyQt6.QtCore import QCoreApplication, Qt, QThread, pyqtSignal
 
 from src.steps.batch_executor import BatchExecutor
-from src.task_manager import TaskInfo, STEP_DONE
+from src.task_manager import STEP_DONE, TaskInfo
 
 
 class PipelineStreamingTests(unittest.TestCase):

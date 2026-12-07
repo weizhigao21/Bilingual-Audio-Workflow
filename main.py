@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """双语音声工作流主控入口。
 
 整合三个子项目：
@@ -8,9 +7,9 @@
 
 工作流：视频 → 字幕 → 配音 → 混音视频
 """
-import sys
 import os
 import subprocess
+import sys
 
 if os.name == "nt":
     _orig_popen = subprocess.Popen
@@ -27,15 +26,15 @@ if os.name == "nt":
 
     subprocess.Popen = _NoWindowPopen
 
-from PyQt6.QtWidgets import QApplication
 from PyQt6.QtGui import QIcon
+from PyQt6.QtWidgets import QApplication
 
+from src.config import WorkflowConfig
 from src.crash_log import install as install_crash_log
 from src.steps.tts_logger import purge_old_logs
 from src.ui_theme import apply_theme
-from src.workflow_gui import WorkflowMainWindow
-from src.config import WorkflowConfig
 from src.version import APP_VERSION
+from src.workflow_gui import WorkflowMainWindow
 
 VERSION = APP_VERSION
 

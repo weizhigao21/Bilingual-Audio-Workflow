@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """语音输出目录命名（md5(字幕内容 | 配置签名)）与历史目录迁移的守卫。
 
 回归的问题：目录名过去只由字幕内容决定，换模型/声音后同名片段被覆盖进
@@ -11,11 +10,17 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from src.steps.tts_profile import (MANIFEST, api_cache_model, dir_name,
-                                   legacy_dir_name, profile_key, save_profile)
-from src.task_manager import TaskQueue
-from src.steps.tts_utils import generate_filename
 from src.steps.audio_utils import parse_filename
+from src.steps.tts_profile import (
+    MANIFEST,
+    api_cache_model,
+    dir_name,
+    legacy_dir_name,
+    profile_key,
+    save_profile,
+)
+from src.steps.tts_utils import generate_filename
+from src.task_manager import TaskQueue
 
 EDGE_CFG = {'tts_mode': 'edge', 'edge_voice': 'zh-CN-XiaoxiaoNeural',
             'edge_rate': '+0%', 'edge_volume': '+0%'}
@@ -200,7 +205,10 @@ class VoiceDirMigrationTests(unittest.TestCase):
         self.assertTrue(expected.is_dir())
         self.assertFalse(legacy.exists())
         self.assertEqual(
-            json.loads(Path(recovered.task_json_path).read_text(encoding='utf-8'))['step2_output'],
+            os.path.normpath(os.path.join(
+                str(self.workspace),
+                json.loads(Path(recovered.task_json_path).read_text(encoding='utf-8'))['step2_output'],
+            )),
             str(expected), '迁移结果要落盘，否则重启后又指回旧目录')
 
     def test_restore_leaves_foreign_voice_dir_alone(self):

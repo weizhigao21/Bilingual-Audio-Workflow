@@ -1,9 +1,8 @@
-# -*- coding: utf-8 -*-
 """流水线：字幕集中识别，逐份派发语音和混音。"""
 import queue
 import threading
 
-from ...task_manager import STEP_DONE, STEP_SKIPPED, STEP_FAILED
+from ...task_manager import STEP_DONE, STEP_FAILED, STEP_SKIPPED
 
 
 class PipelineMixin:

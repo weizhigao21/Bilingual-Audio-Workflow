@@ -6,10 +6,10 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from PyQt6.QtCore import QCoreApplication, QThread, Qt, pyqtSignal
+from PyQt6.QtCore import QCoreApplication, Qt, QThread, pyqtSignal
 
-from src.steps.step2_tts import TTSBridgeWorker
 from src.steps.batch_executor.single_step_mixin import SingleStepMixin
+from src.steps.step2_tts import TTSBridgeWorker
 from src.task_manager import TaskInfo
 
 

@@ -1,13 +1,12 @@
-# -*- coding: utf-8 -*-
 """步骤2：配音。"""
 import os
 
-from PyQt6.QtCore import QThread, pyqtSignal, Qt
+from PyQt6.QtCore import Qt, QThread, pyqtSignal
 
 from ..config import WorkflowConfig
 from ..task_manager import TaskInfo
-from .tts_profile import dir_name
 from .local_voice_client import prepare_workflow_config
+from .tts_profile import dir_name
 from .tts_worker import TTSWorker
 
 

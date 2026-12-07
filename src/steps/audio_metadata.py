@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """混音成品标签；无法嵌入的字段保存在现有任务记录中。"""
 import json
 import os
@@ -9,7 +8,6 @@ import tempfile
 from ..version import APP_VERSION
 from . import perf
 from .audio_utils.ffmpeg_utils import _run_ffmpeg
-
 
 TAG_KEYS = ("title", "artist", "album", "comment")
 EMBEDDED_FORMATS = {"mp3", "m4a", "mp4", "ogg"}

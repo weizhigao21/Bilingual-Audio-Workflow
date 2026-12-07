@@ -1,11 +1,11 @@
-# -*- coding: utf-8 -*-
 """主控界面可复用组件的公共常量与工具。"""
 from PyQt6.QtCore import QEvent, Qt
 from PyQt6.QtGui import QColor, QFontMetrics
 from PyQt6.QtWidgets import QLabel, QSizePolicy
 
-from ..task_manager import STEP_PENDING, STEP_RUNNING, STEP_DONE, STEP_FAILED, _natural_key
-from ..steps.edge_voices import EDGE_TTS_VOICES
+# 仅供 widgets 包再导出（from .common import EDGE_TTS_VOICES），本模块内不使用
+from ..steps.edge_voices import EDGE_TTS_VOICES  # noqa: F401
+from ..task_manager import STEP_DONE, STEP_FAILED, STEP_PENDING, STEP_RUNNING, _natural_key
 
 
 class ElidedLabel(QLabel):

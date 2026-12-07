@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """守卫 P1-1：片段解码优先 soundfile 进程内路径，回退 pydub 行为不变。
 
 背景（2026-11-12 实测）：AudioSegment.from_file(文件对象) 对 wav 也要
@@ -67,14 +66,14 @@ class LoadAudioSegmentTests(unittest.TestCase):
         self.assertAlmostEqual(len(fast), len(legacy), delta=1)
         diff = max(abs(a - b) for a, b in zip(
             struct.unpack(f"<{len(fast.raw_data)//2}h", fast.raw_data),
-            struct.unpack(f"<{len(legacy.raw_data)//2}h", legacy.raw_data)))
+            struct.unpack(f"<{len(legacy.raw_data)//2}h", legacy.raw_data), strict=False))
         self.assertLessEqual(diff, 1, "与 pydub 解码结果应一致（允许 1 LSB）")
 
     def test_mp3_content_named_wav_is_decoded(self):
         """Edge 缓存文件是 mp3 内容顶着 .wav 名，不能被解错或解失败。"""
         try:
-            import soundfile as sf
             import numpy as np
+            import soundfile as sf
         except Exception:
             self.skipTest("soundfile/numpy 不可用")
         path = os.path.join(self.dir, "edge_cache.wav")
@@ -127,7 +126,8 @@ class LoadAudioSegmentTests(unittest.TestCase):
         path = os.path.join(self.dir, "empty.wav")
         with open(path, "wb"):
             pass
-        with self.assertRaises(Exception):
+        # 解码失败的具体异常类型取决于后端（soundfile / pydub），这里只断言"会抛"
+        with self.assertRaises(Exception):  # noqa: B017
             decode.load_audio_segment(path)
 
 

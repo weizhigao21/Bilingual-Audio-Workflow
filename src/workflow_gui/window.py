@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """工作流主窗口：声笺风格工作台（侧栏 + 中央内容）。
 
 布局遵循 UI_STYLE.md：
@@ -15,33 +14,50 @@
 由 workflow_gui.py 拆分为包结构：本模块定义主窗口类与界面骨架，
 各功能方法按职责拆分到 mixin 模块（工具栏/配置/批量/任务/步骤/重命名）。
 """
-import os
 import threading
 import time
 
 from PyQt6.QtCore import Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QColor, QTextCharFormat, QTextCursor
 from PyQt6.QtWidgets import (
-    QApplication, QCheckBox, QDialog, QFrame, QHBoxLayout, QLabel, QLineEdit,
-    QMainWindow, QPushButton, QScrollArea, QSizePolicy, QSplitter,
-    QTextEdit, QVBoxLayout, QWidget
+    QApplication,
+    QCheckBox,
+    QDialog,
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QMainWindow,
+    QPushButton,
+    QScrollArea,
+    QSizePolicy,
+    QSplitter,
+    QTextEdit,
+    QVBoxLayout,
+    QWidget,
 )
 
 from ..config import WorkflowConfig
 from ..env_check import collect_warnings
-from ..ui_theme import (LOG_COLORS, SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH,
-                        SIDEBAR_PADDING, SIDEBAR_WIDTH, WheelScrollGuard)
+from ..task_manager import TaskGroup, TaskQueue
+from ..ui_theme import (
+    LOG_COLORS,
+    SIDEBAR_MAX_WIDTH,
+    SIDEBAR_MIN_WIDTH,
+    SIDEBAR_PADDING,
+    SIDEBAR_WIDTH,
+    WheelScrollGuard,
+)
 from ..version import APP_VERSION
-from ..task_manager import TaskQueue, TaskGroup
 from ..widgets import StepPanel, TaskListWidget, ToastPopup
 from ..widgets.common import ElidedLabel
 from ..widgets.settings_group import SegmentedControl
-from .toolbar_mixin import ToolbarMixin
-from .config_mixin import ConfigDialogMixin
 from .batch_mixin import BatchMixin
-from .task_mixin import TaskMixin
-from .step_mixin import StepMixin
+from .config_mixin import ConfigDialogMixin
 from .rename_mixin import RenameMixin
+from .step_mixin import StepMixin
+from .task_mixin import TaskMixin
+from .toolbar_mixin import ToolbarMixin
 
 
 class WorkflowMainWindow(

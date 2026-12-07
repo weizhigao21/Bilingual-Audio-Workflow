@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """批量执行器：信号定义、生命周期与执行模式分发。
 
 各执行模式（按任务/按步骤/单步同步/流水线）拆分到 mixin 模块。
@@ -9,15 +8,15 @@ import threading
 from PyQt6.QtCore import QThread, pyqtSignal
 
 from ...config import WorkflowConfig
-from ...task_manager import TaskInfo, STEP_DONE, STEP_SKIPPED, STEP_FAILED, STEP_RUNNING
-from ..step1_whisper import WhisperWorker, WhisperBatchWorker
-from ..step2_tts import TTSBridgeWorker
-from ..step3_mixer import MixerWorker, MixerBatchWorker
+from ...task_manager import STEP_DONE, STEP_FAILED, STEP_RUNNING, STEP_SKIPPED, TaskInfo
 from ..audio_utils import clear_mix_cache
-from .by_task_mixin import ByTaskMixin
+from ..step1_whisper import WhisperWorker
+from ..step2_tts import TTSBridgeWorker
+from ..step3_mixer import MixerWorker
 from .by_step_mixin import ByStepMixin
-from .single_step_mixin import SingleStepMixin
+from .by_task_mixin import ByTaskMixin
 from .pipeline_mixin import PipelineMixin
+from .single_step_mixin import SingleStepMixin
 
 
 class BatchExecutor(

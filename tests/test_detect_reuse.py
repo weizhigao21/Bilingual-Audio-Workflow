@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """P2-3 声道检测窗口复用 + ffprobe 短路守卫（2026-11-12）。
 
 覆盖：全局能量谱路径与旧逐窗口路径**结论一致**（随机场景对照）、
@@ -17,8 +16,11 @@ import numpy as np
 
 from src.steps import audio_metadata
 from src.steps.audio_utils.detection import (
-    _frame_params, _voice_band_energy_profile, _voice_band_frame_energies,
-    detect_angles_parallel, detect_voice_channel,
+    _frame_params,
+    _voice_band_energy_profile,
+    _voice_band_frame_energies,
+    detect_angles_parallel,
+    detect_voice_channel,
 )
 
 SR = 44100

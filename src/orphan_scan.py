@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """孤儿配音目录只读扫描：列出 workspace 中未被任何任务引用的配音目录。
 
 只读不删：本模块绝不移动 / 重命名 / 删除任何文件。删除决策留给用户，
@@ -59,7 +58,7 @@ def scan_workspace(workspace):
         if os.path.isfile(task_json):
             task_dirs.append(entry.path)
             try:
-                with open(task_json, "r", encoding="utf-8") as fh:
+                with open(task_json, encoding="utf-8") as fh:
                     data = json.load(fh)
             except (OSError, ValueError) as exc:
                 task_errors.append((entry.path, str(exc)))
@@ -69,6 +68,9 @@ def scan_workspace(workspace):
                 target = str(data.get(key) or "").strip()
                 if not target:
                     continue
+                if not os.path.isabs(target):
+                    # 新版 task.json 中工作区内的路径按相对路径存储
+                    target = os.path.join(workspace, target)
                 source = f"{task_id}:{key}"
                 referenced.setdefault(_norm(target), []).append(source)
                 base = os.path.basename(_norm(target))

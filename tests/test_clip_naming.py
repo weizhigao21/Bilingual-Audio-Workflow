@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """P1-2 格式收口守卫。
 
 红线：
@@ -14,11 +13,13 @@ import wave
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from src.steps.tts_utils import generate_filename, find_existing_clip, edge_tts_task
-from src.steps.audio_utils.mix_files import (
-    parse_filename, get_mix_audio_files, clear_mix_cache,
-)
 from src.steps.audio_utils import clip_scan
+from src.steps.audio_utils.mix_files import (
+    clear_mix_cache,
+    get_mix_audio_files,
+    parse_filename,
+)
+from src.steps.tts_utils import edge_tts_task, find_existing_clip, generate_filename
 
 
 def _write_bytes(path, data):

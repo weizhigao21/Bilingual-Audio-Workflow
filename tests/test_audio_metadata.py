@@ -1,9 +1,9 @@
 import json
-from pathlib import Path
 import shutil
 import subprocess
 import tempfile
 import unittest
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -11,7 +11,9 @@ import numpy as np
 from pydub import AudioSegment
 
 from src.steps.audio_metadata import (
-    edit_output_metadata, read_editable_tags, sidecar_path,
+    edit_output_metadata,
+    read_editable_tags,
+    sidecar_path,
 )
 from src.steps.step3_mixer import mix_single_task
 from src.task_manager import TaskInfo

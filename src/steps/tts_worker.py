@@ -1,29 +1,28 @@
 import os
-import re
 import queue
+import re
 import threading
 import time
 import uuid
 
 from PyQt6.QtCore import QThread, pyqtSignal
 
-from .tts_cache import AudioCache
-from .progress_throttle import ProgressThrottle
-from .local_voice_stream import supports_incremental, run_incremental
-from .tts_logger import logger
-from .tts_profile import profile_matches, save_profile, dir_name
-from .edge_voices import EDGE_TTS_VOICES
-from .tts_text_filter import is_pure_number_line
 from . import perf
+from .edge_voices import EDGE_TTS_VOICES
+from .local_voice_stream import run_incremental, supports_incremental
+from .progress_throttle import ProgressThrottle
+from .tts_cache import AudioCache
+from .tts_profile import dir_name, profile_matches, save_profile
+from .tts_text_filter import is_pure_number_line
 from .tts_utils import (
-    set_sleep_mode,
-    generate_filename,
-    find_existing_clip,
-    tts_task,
-    tts_bulk_task,
     edge_tts_task,
-    set_edge_max_concurrent,
+    find_existing_clip,
+    generate_filename,
     get_edge_executor,
+    set_edge_max_concurrent,
+    set_sleep_mode,
+    tts_bulk_task,
+    tts_task,
 )
 
 
@@ -134,11 +133,11 @@ class TTSWorker(QThread):
                     file_mtime = 0
 
                 try:
-                    with open(lrc_path, "r", encoding="utf-8") as f:
+                    with open(lrc_path, encoding="utf-8") as f:
                         lines = f.readlines()
                 except Exception:
                     try:
-                        with open(lrc_path, "r", encoding="gbk") as f:
+                        with open(lrc_path, encoding="gbk") as f:
                             lines = f.readlines()
                     except Exception as e:
                         self.log_signal.emit(f"读取文件失败 {lrc_path}: {e}")
@@ -177,7 +176,6 @@ class TTSWorker(QThread):
                                 all_tasks.append((idx, timestamp, text, save_dir, file_mtime))
                                 idx += 1
                 elif file_ext == ".vtt":
-                    is_content = False
                     current_text = []
                     current_timestamp = None
 
@@ -334,8 +332,6 @@ class TTSWorker(QThread):
             skipped_throttle.flush()
 
             start_time = time.time()
-            pending_completed = 0
-            pending_total = len(pending_tasks)
 
             skipped_count = total - len(pending_tasks)
             if skipped_count > 0:
@@ -727,8 +723,9 @@ class TTSWorker(QThread):
                 finally:
                     for _ in batch:
                         task_queue.task_done()
-                    if not batch_done:
-                        break
+                # 必须放在 finally 之外：finally 里的 break 会吞掉异常
+                if not batch_done:
+                    break
 
         threads = []
         for api_config in available_apis:

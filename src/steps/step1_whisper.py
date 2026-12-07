@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """步骤1：字幕提取（调用 infer.exe）。
 
 通过 subprocess 调用 faster-whisper 打包好的 infer.exe，
@@ -9,7 +8,7 @@ import subprocess
 
 from PyQt6.QtCore import QThread, pyqtSignal
 
-from ..config import WorkflowConfig, WHISPER_MEDIA_SUFFIXES
+from ..config import WHISPER_MEDIA_SUFFIXES, WorkflowConfig
 from ..task_manager import TaskInfo
 from . import perf
 from .whisper_progress import WhisperProgress, show_in_gui

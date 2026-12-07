@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """P2-6 孤儿配音目录只读扫描守卫（2026-11-12）。
 
 覆盖：孤儿判定与体积统计、step2_output / custom_mix_folder 引用保护、
@@ -9,7 +8,7 @@ import os
 import tempfile
 import unittest
 
-from src.orphan_scan import scan_workspace, format_report
+from src.orphan_scan import format_report, scan_workspace
 
 
 def _write_task(task_dir, task_id, **fields):

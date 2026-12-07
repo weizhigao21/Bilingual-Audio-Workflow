@@ -1,9 +1,15 @@
-# -*- coding: utf-8 -*-
 """导出时写入的作品信息设置。"""
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
-    QCheckBox, QDialog, QHBoxLayout, QLabel,
-    QLineEdit, QPushButton, QTextEdit, QVBoxLayout, QWidget,
+    QCheckBox,
+    QDialog,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QPushButton,
+    QTextEdit,
+    QVBoxLayout,
+    QWidget,
 )
 
 from ..version import APP_VERSION

@@ -6,8 +6,8 @@ from .local_voice_client import generate_local_tasks, save_validated_audio
 
 
 def supports_incremental(api):
-    from .tts_utils import _get_session
     from .local_voice_client import is_local_service
+    from .tts_utils import _get_session
     session = _get_session()
     if not is_local_service(session, api['url']):
         return False
@@ -20,7 +20,7 @@ def supports_incremental(api):
 
 def run_incremental(worker, api, tasks, completed, completed_weight, started, task_id, task_dir):
     from .tts_profile import api_cache_model
-    from .tts_utils import _get_session, generate_filename, _download_audio
+    from .tts_utils import _download_audio, _get_session, generate_filename
     total, settled, failures = len(tasks), set(), 0
     model = api_cache_model(api['url'], api['model'], api.get('model_tag', ''))
     worker.log_signal.emit(f"[{api['name']}] 整任务入队，生成结果逐条接收；GPU 小批大小由声笺控制。")
@@ -54,8 +54,9 @@ def run_incremental(worker, api, tasks, completed, completed_weight, started, ta
         cached = worker.audio_cache.get_cached_audio(text, model, str(int(mtime)))
         if cached:
             try:
-                save_validated_audio(lambda _, target: shutil.copy2(cached, target), '',
-                                     generate_filename(index, timestamp, text, save_dir))
+                save_validated_audio(
+                    lambda _, target, cached=cached: shutil.copy2(cached, target), '',
+                    generate_filename(index, timestamp, text, save_dir))
                 report(position, (True, f'缓存复用：{index:04d} [{timestamp}]'))
                 continue
             except (OSError, ValueError, EOFError):
@@ -72,7 +73,7 @@ def run_incremental(worker, api, tasks, completed, completed_weight, started, ta
             worker.audio_cache, model, generate_filename, _download_audio,
             cancel_check=lambda: worker.stop_flag, workflow_context=worker.workflow_context,
             pause_check=worker.is_paused,
-            on_result=lambda index, value: report(positions[start+index], value))
+            on_result=lambda index, value, start=start: report(positions[start+index], value))
         for index, value in enumerate(result):
             report(positions[start+index], value)
     abandoned = total-len(settled)

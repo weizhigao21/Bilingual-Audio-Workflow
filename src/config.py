@@ -1,22 +1,27 @@
-# -*- coding: utf-8 -*-
 """工作流配置管理。
 
 管理字幕提取项目路径、workspace 根目录、各步骤默认参数。
 首次启动时弹出引导对话框让用户指定路径。
 """
+import copy
+import json
 import os
 import sys
-import json
-import copy
 import tempfile
 from pathlib import Path
 
-from PyQt6.QtWidgets import (
-    QDialog, QVBoxLayout, QHBoxLayout, QLabel, QLineEdit,
-    QPushButton, QFileDialog, QMessageBox, QGroupBox, QFormLayout,
-    QComboBox, QSpinBox, QDoubleSpinBox, QCheckBox, QWidget
-)
 from PyQt6.QtCore import Qt
+from PyQt6.QtWidgets import (
+    QDialog,
+    QFileDialog,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QMessageBox,
+    QPushButton,
+    QVBoxLayout,
+    QWidget,
+)
 
 from .ui_theme import repolish
 from .widgets.settings_group import SettingsGroup
@@ -31,6 +36,16 @@ def get_base_path():
 
 def get_config_path():
     return str(get_base_path() / "resources" / "configs" / "workflow_config.json")
+
+
+def get_default_config_path():
+    """随仓库/安装包分发的配置模板（不含本机路径）。
+
+    真实配置 `workflow_config.json` 属于本机运行状态，不入库（见 .gitignore）；
+    缺失时以模板为起点，模板里刻意不含 workspace_dir 等本机相关键，
+    由代码内置默认值补齐。
+    """
+    return str(get_base_path() / "resources" / "configs" / "workflow_config.default.json")
 
 
 LEGACY_WHISPER_MEDIA_SUFFIXES = "wav,flac,mp3,mp4,mkv,avi,mov"
@@ -167,7 +182,7 @@ class WorkflowConfig:
         migrated = False
         if os.path.exists(path):
             try:
-                with open(path, "r", encoding="utf-8") as f:
+                with open(path, encoding="utf-8") as f:
                     saved = json.load(f)
                 self.config = _deep_merge(DEFAULT_CONFIG, saved)
                 # 旧版未提供格式编辑入口；升级旧默认值以覆盖导入器支持的格式。
@@ -176,6 +191,17 @@ class WorkflowConfig:
                     migrated = True
             except Exception as e:
                 print(f"[配置] 加载失败，使用默认配置: {e}")
+        else:
+            # 真实配置缺失（首次运行 / 换机）：以随包模板为起点。
+            # 只读不写盘，避免在只读目录或测试环境留下副作用。
+            template = get_default_config_path()
+            if os.path.exists(template):
+                try:
+                    with open(template, encoding="utf-8") as f:
+                        saved = json.load(f)
+                    self.config = _deep_merge(DEFAULT_CONFIG, saved)
+                except Exception as e:
+                    print(f"[配置] 模板加载失败，使用内置默认值: {e}")
         if self._drop_deprecated_keys():
             migrated = True
         if migrated:

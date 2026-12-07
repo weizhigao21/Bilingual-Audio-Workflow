@@ -1,6 +1,5 @@
-# -*- coding: utf-8 -*-
 """RMS 计算与音量包络（固定音量/自动音量模式共用）。"""
-from .common import HAS_NUMPY, np
+from .common import np
 
 
 def compute_rms_db(audio_segment):

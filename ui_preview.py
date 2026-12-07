@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """离屏渲染台（开发辅助，用完即删）：把各个界面截成 PNG 供人工核对。"""
 import os
 import sys
@@ -57,7 +56,7 @@ def make_config(root: Path):
 
 def seed_tasks(window, root: Path):
     """造一棵有层级、有状态的任务树。"""
-    from src.task_manager import STEP_DONE, STEP_RUNNING, STEP_FAILED, STEP_PENDING
+    from src.task_manager import STEP_DONE, STEP_FAILED, STEP_RUNNING
     queue = window.task_queue
     group_dir = root / "素材" / "第一卷"
     (group_dir / "第01话").mkdir(parents=True, exist_ok=True)
@@ -214,7 +213,8 @@ def render_sidebar_deep(app):
     硬预算（见 tests/test_ui_theme.py::SidebarSubtitleTests）。
     """
     from PyQt6.QtWidgets import QVBoxLayout, QWidget
-    from src.task_manager import TaskQueue, STEP_DONE, STEP_FAILED, STEP_RUNNING
+
+    from src.task_manager import STEP_DONE, STEP_FAILED, STEP_RUNNING, TaskQueue
     from src.ui_theme import SIDEBAR_PADDING, SIDEBAR_WIDTH
     from src.widgets.task_list import TaskListWidget
     with TemporaryDirectory() as tmp:
@@ -235,7 +235,7 @@ def render_sidebar_deep(app):
                                      "step2_status": STEP_FAILED,
                                      "step2_error": "Edge 合成端点不可用"},
                                     {"step1_status": STEP_DONE,
-                                     "step2_status": STEP_DONE})):
+                                     "step2_status": STEP_DONE}), strict=False):
             task = queue.get_task(tid)
             for key, value in patch.items():
                 setattr(task, key, value)

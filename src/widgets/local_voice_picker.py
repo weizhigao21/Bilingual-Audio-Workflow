@@ -1,5 +1,5 @@
 """Installed into workflow src/widgets; a link connects all saved Shengjian voices."""
-from PyQt6.QtCore import QObject, QRunnable, QThreadPool, Qt, pyqtSignal, pyqtSlot
+from PyQt6.QtCore import QObject, QRunnable, Qt, QThreadPool, pyqtSignal, pyqtSlot
 from PyQt6.QtWidgets import QComboBox, QGridLayout, QLabel, QLineEdit, QPushButton, QWidget
 
 from ..steps.local_voice_client import bind_discovered_voice, discover_voices, workflow_base_url

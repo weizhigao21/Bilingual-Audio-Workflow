@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """混音配置面板（声笺风格设置分组卡片）。
 
 修改配置后自动保存到 WorkflowConfig，并发 config_changed 信号。
@@ -6,13 +5,26 @@
 from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtGui import QFont, QFontMetrics
 from PyQt6.QtWidgets import (
-    QCheckBox, QComboBox, QDoubleSpinBox, QHBoxLayout, QLabel, QLineEdit,
-    QPushButton, QSlider, QSpinBox, QVBoxLayout, QWidget
+    QCheckBox,
+    QComboBox,
+    QDoubleSpinBox,
+    QHBoxLayout,
+    QLabel,
+    QPushButton,
+    QSlider,
+    QSpinBox,
+    QVBoxLayout,
+    QWidget,
 )
 
 from ..steps.audio_utils.panning import (
-    CENTER_BIAS_DEFAULT, CENTER_BIAS_MAX, CENTER_BIAS_MIN,
-    SEPARATION_MAX, angles_from_config, describe, params_from_config,
+    CENTER_BIAS_DEFAULT,
+    CENTER_BIAS_MAX,
+    CENTER_BIAS_MIN,
+    SEPARATION_MAX,
+    angles_from_config,
+    describe,
+    params_from_config,
 )
 from ..ui_theme import FONT_AUX, FONT_FAMILY
 from .settings_group import PathRow, SettingsGroup

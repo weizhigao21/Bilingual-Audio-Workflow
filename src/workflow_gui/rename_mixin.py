@@ -1,12 +1,10 @@
-# -*- coding: utf-8 -*-
 """主窗口 Mixin：混音完成后源文件夹的"双语-"前缀重命名。"""
 import os
 import time
 
 from PyQt6.QtCore import QTimer
 
-from ..task_manager import (TaskInfo, TASK_PATH_FIELDS,
-                            STEP_DONE, STEP_FAILED, STEP_SKIPPED)
+from ..task_manager import STEP_DONE, STEP_FAILED, STEP_SKIPPED, TASK_PATH_FIELDS, TaskInfo
 
 
 def normalize_folder(path: str) -> str:

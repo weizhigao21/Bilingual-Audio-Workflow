@@ -1,14 +1,14 @@
 """双语工作流的本地配音适配器；仅对声明 async_jobs 的本地服务启用。"""
 from __future__ import annotations
 
-import threading
-import time
 import os
 import tempfile
+import threading
+import time
+import wave
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
-from urllib.parse import urlsplit, urljoin
-import wave
+from urllib.parse import urljoin, urlsplit
 
 _capabilities = {}
 _lock = threading.Lock()
@@ -24,7 +24,7 @@ def workflow_base_url(link):
             or parsed.path.rstrip("/") not in ("", "/workflow", "/voices")):
         raise ValueError("请粘贴声笺的本机接入链接，例如 http://127.0.0.1:8765/workflow。")
     # Accessing port also validates malformed or out-of-range ports.
-    parsed.port
+    _ = parsed.port
     return f"{parsed.scheme}://{parsed.netloc}"
 
 
@@ -101,7 +101,7 @@ def prepare_workflow_config(workflow_config, session=None):
         return resolved
     changed = False
     apis = current.get("api_configs", [])
-    for i, (before, after) in enumerate(zip(original.get("api_configs", []), resolved.get("api_configs", []))):
+    for i, (before, after) in enumerate(zip(original.get("api_configs", []), resolved.get("api_configs", []), strict=False)):
         if not after.get("voice_discovery") or before == after or i >= len(apis):
             continue
         live = apis[i]
@@ -262,7 +262,7 @@ def run_local_job(session, api_url, model_name, tasks, timeout=3600, cancel_chec
             job = result.json()
             terminal = job['status'] in ('done', 'failed', 'cancelled')
             by_index = {s['idx']: s for s in job['segments']}
-            for position, (i, task) in enumerate(zip(indices, tasks)):
+            for position, (i, task) in enumerate(zip(indices, tasks, strict=False)):
                 if results[position] is not None:
                     continue
                 if cancel_check and cancel_check():

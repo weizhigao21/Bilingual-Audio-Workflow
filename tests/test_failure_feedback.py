@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """P0-2 失败原因直达守卫（《优化方案-易用性与速度》批次 0）。
 
 失败后原因必须在步骤卡 detail（首行、错误色）与任务行 tooltip（两行、
@@ -15,7 +14,10 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PyQt6.QtWidgets import QApplication, QLabel, QPushButton, QWidget
 
 from src.task_manager import (
-    TaskInfo, TaskQueue, STEP_FAILED, STEP_PENDING,
+    STEP_FAILED,
+    STEP_PENDING,
+    TaskInfo,
+    TaskQueue,
 )
 from src.widgets.step_panel import StepPanel
 from src.widgets.task_list import TaskListWidget

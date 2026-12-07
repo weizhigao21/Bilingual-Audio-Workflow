@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """设置页通用容器：白色分组卡片、分段按钮、路径行。
 
 按 UI_STYLE.md「设置页分组」实现：
@@ -9,8 +8,14 @@
 """
 from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtWidgets import (
-    QWidget, QVBoxLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton,
-    QFileDialog, QSizePolicy
+    QFileDialog,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QPushButton,
+    QSizePolicy,
+    QVBoxLayout,
+    QWidget,
 )
 
 from ..ui_theme import StyledWidget

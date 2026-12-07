@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """混音文件列表缓存与文件名解析。"""
 import os
 import re

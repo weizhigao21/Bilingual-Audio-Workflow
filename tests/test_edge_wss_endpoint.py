@@ -5,10 +5,9 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
+import edge_tts.communicate as edge_communicate
 import requests
 from PyQt6.QtWidgets import QApplication
-
-import edge_tts.communicate as edge_communicate
 
 from src.steps.tts_utils import edge_tts_task, patch_edge_wss_endpoint
 from src.widgets.local_voice_picker import DiscoveryTask

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """声像（pan）参数与声道检测守卫。
 
 覆盖两件事：
@@ -17,13 +16,24 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 import numpy as np
 
 from src.steps.audio_utils import (
-    CENTER_BIAS_CHOICES, CENTER_BIAS_MAX, CENTER_BIAS_MIN, SEPARATION_MAX,
-    angles_from_config, center_bias_label, config_from_legacy, describe,
+    CENTER_BIAS_CHOICES,
+    CENTER_BIAS_MAX,
+    CENTER_BIAS_MIN,
+    SEPARATION_MAX,
+    angles_from_config,
+    center_bias_label,
+    config_from_legacy,
+    describe,
     params_from_config,
 )
 from src.steps.audio_utils.detection import (
-    FRAME_LEN_MAX, FRAME_LEN_MIN, PAN_IMBALANCE_THRESHOLD, TARGET_FRAME_MS,
-    _frame_params, _voice_band_frame_energies, detect_voice_channel,
+    FRAME_LEN_MAX,
+    FRAME_LEN_MIN,
+    PAN_IMBALANCE_THRESHOLD,
+    TARGET_FRAME_MS,
+    _frame_params,
+    _voice_band_frame_energies,
+    detect_voice_channel,
 )
 
 SR = 44100

@@ -1,12 +1,9 @@
-# -*- coding: utf-8 -*-
 """字幕提取配置面板（声笺风格设置分组卡片）。
 
 修改配置后自动保存到 WorkflowConfig，并发 config_changed 信号。
 """
-from PyQt6.QtWidgets import (
-    QCheckBox, QComboBox, QDoubleSpinBox, QSpinBox, QVBoxLayout, QWidget
-)
 from PyQt6.QtCore import pyqtSignal
+from PyQt6.QtWidgets import QCheckBox, QComboBox, QDoubleSpinBox, QSpinBox, QVBoxLayout, QWidget
 
 from .settings_group import SettingsGroup
 

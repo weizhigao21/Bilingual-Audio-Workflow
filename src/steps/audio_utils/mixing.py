@@ -1,19 +1,21 @@
-# -*- coding: utf-8 -*-
 """混音核心：pydub 叠加回退与 numpy 向量化混音。"""
 import math
 import os
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 
-from pydub import AudioSegment
-
-from .common import HAS_NUMPY, np, logger
-from .decode import load_audio_segment
-from .detection import find_nearest_onset, detect_voice_onset
-from .rms import (compute_rms_db, compute_rms_envelope,
-                  compute_speech_rms_db, interpolate_envelope,
-                  mask_speech_envelope, speech_intervals_from_positions)
-from .ffmpeg_utils import resample_audio, time_stretch_audio
 from .. import perf
+from .common import HAS_NUMPY, logger, np
+from .decode import load_audio_segment
+from .detection import detect_voice_onset, find_nearest_onset
+from .ffmpeg_utils import resample_audio, time_stretch_audio
+from .rms import (
+    compute_rms_db,
+    compute_rms_envelope,
+    compute_speech_rms_db,
+    interpolate_envelope,
+    mask_speech_envelope,
+    speech_intervals_from_positions,
+)
 
 # 单声道配音经恒定功率声像定位后，总功率相对“双声道同幅原音”会低
 # 3.01dB；自动音量模式补回这一层，匹配的才是落点后的电平。
@@ -100,7 +102,7 @@ def _prepare_mix_item(mix_seg, frame_rate, high_quality, stop_check,
             with perf.span("片段解码"):
                 mix_seg = load_audio_segment(mix_seg)
         except Exception as exc:
-            raise _SkipItem(f"片段读取失败，已跳过: {tag} - {exc}")
+            raise _SkipItem(f"片段读取失败，已跳过: {tag} - {exc}") from exc
         if len(mix_seg) == 0:
             raise _SkipItem(f"片段为空，已跳过: {tag}")
     original_seg = mix_seg

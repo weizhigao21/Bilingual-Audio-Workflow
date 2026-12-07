@@ -1,8 +1,7 @@
-# -*- coding: utf-8 -*-
 """人声检测：声道能量检测、起始点检测与并行角度检测。"""
 from concurrent.futures import as_completed
 
-from .common import HAS_NUMPY, np, logger, _submit_pan_detection
+from .common import HAS_NUMPY, _submit_pan_detection, logger, np
 
 # ---------------------------------------------------------------- 声道检测常量
 # 人声频段（Hz）：男声基频 ~85Hz 起，3 kHz 以上基本是齿音/噪声，对"人在哪一侧"

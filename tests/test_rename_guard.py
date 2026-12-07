@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """源文件夹"双语-"前缀重命名的防重复命名守卫。
 
 回归的是这条真实故障链：
@@ -17,10 +16,9 @@ from unittest import mock
 
 from PyQt6.QtWidgets import QMessageBox
 
-from src.task_manager import TaskQueue, STEP_DONE, STEP_SKIPPED
+from src.task_manager import STEP_DONE, STEP_SKIPPED, TaskQueue
 from src.workflow_gui import rename_mixin
-from src.workflow_gui.rename_mixin import (RenameMixin, normalize_folder,
-                                           rename_target_name)
+from src.workflow_gui.rename_mixin import RenameMixin, normalize_folder, rename_target_name
 
 
 class Renamer(RenameMixin):

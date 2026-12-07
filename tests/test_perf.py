@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """P0-1 性能观测守卫（《优化方案-易用性与速度》批次 0）。
 
 覆盖：PerfTimer 计时与 PERF 报告形状、计数器增量口径、thread-local
@@ -17,16 +16,15 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from src.steps import perf
-from src.steps import tts_cache
-from src.steps.audio_utils import ffmpeg_utils, clear_mix_cache
+from src.steps import perf, tts_cache
+from src.steps.audio_utils import clear_mix_cache, ffmpeg_utils
 from src.steps.progress_throttle import ProgressThrottle
 from src.steps.step3_mixer import mix_single_task
 from src.task_manager import TaskInfo
 
 try:
-    from pydub import AudioSegment
     import numpy as np
+    from pydub import AudioSegment
 except Exception:  # pragma: no cover
     AudioSegment = None
 

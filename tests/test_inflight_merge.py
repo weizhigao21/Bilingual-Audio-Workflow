@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """P1-3 同键 in-flight 合并守卫（2026-11-12）。
 
 覆盖：并发同键只发一次请求（WSS 计数口径）、先行者失败不拖死等待者、
@@ -92,7 +91,6 @@ class InflightMergeTests(unittest.TestCase):
         # 先行者 1 次尝试即失败（max_retries=1）：如实上报失败；
         # 等待者重新竞争后自行生成成功，不被先行者拖死
         stub, calls = self._make_stub(fail_first=1, delay=0.05)
-        baseline = tts_utils.perf.COUNTERS.snapshot()
 
         def run(k):
             return tts_utils.edge_tts_task(

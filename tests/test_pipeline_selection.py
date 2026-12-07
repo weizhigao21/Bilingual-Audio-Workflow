@@ -5,7 +5,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from src.steps.batch_executor.pipeline_mixin import PipelineMixin
-from src.task_manager import TaskInfo, STEP_DONE, STEP_PENDING, STEP_SKIPPED, STEP_FAILED
+from src.task_manager import STEP_DONE, STEP_FAILED, STEP_PENDING, STEP_SKIPPED, TaskInfo
 
 
 class Signal:

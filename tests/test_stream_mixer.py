@@ -1,20 +1,20 @@
 import json
 import os
-from pathlib import Path
 import shutil
 import subprocess
 import tempfile
 import unittest
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
 import numpy as np
 from pydub import AudioSegment
 
+from src.steps.audio_utils import clear_mix_cache
 from src.steps.step3_mixer import mix_single_task
 from src.steps.stream_mixer import _release_mapped_source
 from src.task_manager import TaskInfo
-from src.steps.audio_utils import clear_mix_cache
 from src.version import APP_VERSION
 
 
@@ -118,7 +118,7 @@ class StreamingTests(unittest.TestCase):
             with self.subTest(stop_after=stop_after):
                 self.cfg.mixer_cfg['streaming_threshold_minutes']=0
                 calls=[0]
-                def stop():
+                def stop(calls=calls, stop_after=stop_after):
                     calls[0]+=1
                     return calls[0]>stop_after
                 logs=[]
@@ -127,7 +127,7 @@ class StreamingTests(unittest.TestCase):
                 self.assertFalse(ok)
                 self.assertEqual(msg,'用户已停止处理')
                 self.assertEqual(list(self.root.glob('.mix-*')),[])
-                self.assertFalse([l for l in logs if '清理失败' in l])
+                self.assertFalse([line for line in logs if '清理失败' in line])
 
     def test_cleanup_failure_does_not_override_successful_mix(self):
         self.cfg.mixer_cfg['streaming_threshold_minutes']=0
@@ -137,7 +137,7 @@ class StreamingTests(unittest.TestCase):
             ok,path=mix_single_task(self.task,self.cfg,log_callback=logs.append)
         self.assertTrue(ok,path)
         self.assertTrue(os.path.isfile(path))
-        self.assertTrue(any('临时目录清理失败' in l for l in logs))
+        self.assertTrue(any('临时目录清理失败' in line for line in logs))
         for d in self.root.glob('.mix-work-*'):
             shutil.rmtree(d,ignore_errors=True)
 
@@ -151,7 +151,7 @@ class StreamingTests(unittest.TestCase):
             ok,msg=mix_single_task(self.task,self.cfg,log_callback=logs.append)
         self.assertFalse(ok)
         self.assertEqual(msg,'encoder error')
-        self.assertTrue(any('临时目录清理失败' in l for l in logs))
+        self.assertTrue(any('临时目录清理失败' in line for line in logs))
         for d in self.root.glob('.mix-work-*'):
             shutil.rmtree(d,ignore_errors=True)
 
@@ -175,7 +175,8 @@ class MappedSourceTests(unittest.TestCase):
             def __init__(self): self.calls=0
             def close(self):
                 self.calls+=1
-                if self.calls<2: raise BufferError('busy')
+                if self.calls<2:
+                    raise BufferError('busy')
                 self.closed=True
         fake=FakeMMap()
         self.assertTrue(_release_mapped_source(fake))

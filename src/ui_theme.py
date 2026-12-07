@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """声笺风格主题（依据《声笺 UI 风格规范 / UI_STYLE.md》实现）。
 
 白色工作区、浅灰侧栏、细分隔线、小圆角、紧凑列表；强调色 #e0651c 只用于
@@ -19,7 +18,12 @@ import sys
 from PyQt6.QtCore import QEvent, QObject, Qt
 from PyQt6.QtGui import QFont
 from PyQt6.QtWidgets import (
-    QAbstractSpinBox, QApplication, QComboBox, QScrollArea, QSlider, QWidget,
+    QAbstractSpinBox,
+    QApplication,
+    QComboBox,
+    QScrollArea,
+    QSlider,
+    QWidget,
 )
 
 # ---------------------------------------------------------------- 色板

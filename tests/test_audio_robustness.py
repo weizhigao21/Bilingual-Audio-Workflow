@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """混音健壮性守卫（2026-10-10 复检修复项）。
 
 覆盖三点：
@@ -17,7 +16,6 @@ from pydub import AudioSegment
 from src.steps.audio_utils import detection
 from src.steps.audio_utils.mix_files import clear_mix_cache, get_mix_audio_files
 from src.steps.audio_utils.mixing import mix_with_numpy
-
 
 SR = 8000
 

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """全局崩溃/异常日志兜底。
 
 程序任何未捕获异常（主线程、worker 线程）与 Qt 警告/致命消息（如
@@ -9,12 +8,12 @@
 
 安装顺序：必须在创建 QApplication 之前调用 install()。
 """
+import faulthandler
 import os
 import sys
-import time
 import threading
+import time
 import traceback
-import faulthandler
 
 _LOG_DIR = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))),

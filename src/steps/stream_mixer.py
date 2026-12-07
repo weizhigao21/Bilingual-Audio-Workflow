@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """长音频磁盘映射混音：整段 PCM 与累加缓冲不进入常驻 Python 堆。"""
 import gc
 import mmap
@@ -9,15 +8,19 @@ import time
 
 from pydub import AudioSegment
 
+from . import perf
+from .audio_metadata import mix_metadata_options, remember_mix_metadata
 from .audio_utils import (
-    angles_from_config, detect_angles_parallel, get_mix_audio_files,
+    angles_from_config,
+    detect_angles_parallel,
+    get_mix_audio_files,
     mix_with_numpy,
 )
 from .audio_utils.ffmpeg_utils import (
-    decode_audio_to_pcm, export_pcm_file, export_pcm_wav,
+    decode_audio_to_pcm,
+    export_pcm_file,
+    export_pcm_wav,
 )
-from .audio_metadata import mix_metadata_options, remember_mix_metadata
-from . import perf
 
 
 def _release_mapped_source(mapped):

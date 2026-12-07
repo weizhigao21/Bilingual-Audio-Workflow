@@ -1,19 +1,23 @@
 """Whole-job intake must deliver files, logs and progress before final completion."""
 import io
-from pathlib import Path
 import time
 import wave
+from pathlib import Path
 from unittest.mock import patch
 
 from PyQt6.QtCore import Qt
-from src.steps.tts_worker import TTSWorker
+
 from src.steps import tts_utils
+from src.steps.tts_worker import TTSWorker
 
 
 def wav_bytes():
     out=io.BytesIO()
     with wave.open(out,'wb') as f:
-        f.setnchannels(1); f.setsampwidth(2); f.setframerate(16000); f.writeframes(b'\x01\x00'*160)
+        f.setnchannels(1)
+        f.setsampwidth(2)
+        f.setframerate(16000)
+        f.writeframes(b'\x01\x00'*160)
     return out.getvalue()
 
 
@@ -33,7 +37,8 @@ class Response:
     def __enter__(self): return self
     def __exit__(self,*exc): return False
     def iter_content(self,chunk_size=65536):
-        if self.content: yield self.content
+        if self.content:
+            yield self.content
 
 
 class LocalService:
@@ -44,7 +49,8 @@ class LocalService:
         if url.endswith('/health'):
             return Response(dict(service='local-voice-workbench',workflow_incremental=True,
                 capabilities=['async_jobs','workflow_record_only','workflow_grouping']))
-        if '/workflow/audio/' in url: return Response(content=wav_bytes())
+        if '/workflow/audio/' in url:
+            return Response(content=wav_bytes())
         assert url.endswith('/progress')
         self.polls+=1
         if self.polls==1:

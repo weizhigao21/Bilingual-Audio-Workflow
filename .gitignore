@@ -12,6 +12,14 @@ resources/tts_audio_cache/
 resources/batch_tts_output/
 resources/logs/
 resources/configs/tts_audio_cache.db
+# 缓存索引/任务记录的迁移前备份
+*.db.bak*
+.migration-backup-*/
+# 本机运行配置：入库的只有 workflow_config.default.json 模板
+resources/configs/workflow_config.json
+# 工具缓存
+.ruff_cache/
+.pytest_cache/
 _preview/
 .workbuddy/
 # 本地字幕/翻译产物，属于工作素材，不入库

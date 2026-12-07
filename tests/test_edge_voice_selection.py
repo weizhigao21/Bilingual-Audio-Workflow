@@ -6,14 +6,14 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
+from edge_tts.exceptions import NoAudioReceived
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QApplication
-from edge_tts.exceptions import NoAudioReceived
 
-from src.widgets.tts_panel import TTSConfigPanel
 from src.steps.edge_voices import EDGE_TTS_VOICES
-from src.steps.tts_worker import TTSWorker
 from src.steps.tts_utils import edge_tts_task
+from src.steps.tts_worker import TTSWorker
+from src.widgets.tts_panel import TTSConfigPanel
 
 
 class EdgeVoiceTests(unittest.TestCase):

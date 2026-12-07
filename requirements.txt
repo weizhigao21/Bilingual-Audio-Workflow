@@ -1,0 +1,12 @@
+# 运行时依赖（v2.4.9 实测版本见注释）
+#
+# Python 版本：3.10–3.12。3.13 起标准库移除了 audioop，而
+# src/steps/audio_utils/ffmpeg_utils.py 与 src/steps/step3_mixer.py 直接
+# import audioop，因此 3.13+ 需要额外安装 audioop-lts（见最后一行）。
+PyQt6>=6.6            # 实测 6.11.0
+numpy>=1.26           # 实测 2.2.6
+pydub>=0.25           # 实测 0.25.1
+soundfile>=0.12       # 实测 0.14.0；进程内解码用，缺失时自动回退 pydub
+edge-tts>=7.0         # 实测 7.3.1
+requests>=2.31        # 实测 2.34.2
+audioop-lts>=0.2.1; python_version >= "3.13"
