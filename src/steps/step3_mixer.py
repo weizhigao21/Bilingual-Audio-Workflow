@@ -273,6 +273,7 @@ def _mix_single_task_impl(task: TaskInfo, config: WorkflowConfig,
                 max_workers=cfg.get("thread_count", 4),
                 fit_clip_to_gap=fit_clip_to_gap,
                 fit_clip_max_speed=fit_clip_max_speed,
+                spatial=cfg,
             )
         _progress(85)
 

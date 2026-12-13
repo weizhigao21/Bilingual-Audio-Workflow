@@ -137,6 +137,7 @@ def mix_streaming_task(task, cfg, final_output, is_video, audio_info,
                         max_workers=cfg.get("thread_count", 4),
                         output_path=mixed_pcm,
                         accumulator_path=accumulator,
+                        spatial=cfg,
                         item_callback=lambda done, total: progress(25 + int(done * 45 / total)),
                     )
             finally:

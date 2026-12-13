@@ -28,6 +28,7 @@ from ..steps.audio_utils.panning import (
 )
 from ..ui_theme import FONT_AUX, FONT_FAMILY
 from .settings_group import PathRow, SettingsGroup
+from .spatial_pad import SpatialPad
 
 # 分离度读数的"最宽可能"样例（偏转 90° 时左右角度取到 180°/0°），用于给标签定最小宽度。
 _READOUT_SAMPLE = "偏转 90° → 180° / 0°"
@@ -238,7 +239,60 @@ class MixerConfigPanel(QWidget):
             self.fit_speed_spin)
         layout.addWidget(volume)
 
-        # 输出选项
+        # 实验性：三维声像。默认关闭，开启后才进入 spatial.py 的渲染分支；
+        # 关闭时完全不触碰原有等功率声像，输出逐样本不变。
+        spatial = SettingsGroup(
+            "实验性：三维声像",
+            "按左右 / 前后 / 高度摆放配音位置；只影响空间感觉，不改音量匹配。")
+        self.spatial_check = QCheckBox("启用三维声像（实验性）")
+        self.spatial_check.setToolTip(
+            "在原有声像角度上叠加左右偏移，再用高频倾斜与双耳延迟模拟前后、高度。\n"
+            "不是 HRTF 双耳渲染：耳机下更明显，音箱外放前后/高度差异较弱。")
+        self.spatial_check.toggled.connect(self._on_spatial_toggle)
+        spatial.add_widget_row(self.spatial_check)
+
+        pad_row = QHBoxLayout()
+        pad_row.setSpacing(12)
+        self.spatial_pad = SpatialPad()
+        self.spatial_pad.value_changed.connect(self._on_spatial_moved)
+        pad_row.addWidget(self.spatial_pad, 1)
+        side = QVBoxLayout()
+        side.setSpacing(6)
+        self.spatial_readout = QLabel()
+        self.spatial_readout.setProperty("role", "secondary")
+        self.spatial_readout.setWordWrap(True)
+        side.addWidget(self.spatial_readout)
+        self.spatial_hint = QLabel("拖动 · 左右 / 前后\n滚轮 · 高度\n双击 · 回正中")
+        self.spatial_hint.setProperty("role", "muted")
+        side.addWidget(self.spatial_hint)
+        side.addStretch(1)
+        pad_side = QWidget()
+        pad_side.setLayout(side)
+        pad_side.setFixedWidth(128)
+        pad_row.addWidget(pad_side)
+        pad_widget = QWidget()
+        pad_widget.setLayout(pad_row)
+        spatial.add_wide_row(
+            "配音位置", "左/右 ±60° 叠加在原有角度上；前后与高度只做频谱倾斜", pad_widget)
+
+        preset_row = QHBoxLayout()
+        preset_row.setSpacing(6)
+        for label, values in (
+                ("正中", (0.0, 0.0, 0.0)),
+                ("正前", (0.0, 0.8, 0.0)),
+                ("贴右耳", (0.9, 0.3, 0.0)),
+                ("左后", (-0.8, -0.7, 0.0)),
+                ("偏高", (0.0, 0.5, 0.8))):
+            button = QPushButton(label)
+            button.setCursor(Qt.CursorShape.PointingHandCursor)
+            button.clicked.connect(
+                lambda _=False, value=values: self._apply_spatial_preset(value))
+            preset_row.addWidget(button)
+        preset_row.addStretch(1)
+        preset_widget = QWidget()
+        preset_widget.setLayout(preset_row)
+        spatial.add_widget_row(preset_widget, 0)
+        layout.addWidget(spatial)
         output = SettingsGroup("输出选项", "命名规则、跳过策略与作品信息。")
         self.suffix_check = QCheckBox("输出文件添加 _mixed 后缀")
         self.suffix_check.toggled.connect(self._save)
@@ -377,6 +431,43 @@ class MixerConfigPanel(QWidget):
         self.fit_speed_spin.setEnabled(checked)
         self._save()
 
+    def _spatial_values_text(self) -> str:
+        """把三维坐标翻译成人话：面板上看到的就是混音实际用的。"""
+        x, y, z = self.spatial_pad.values()
+        lines = []
+        if abs(x) < 0.05:
+            lines.append("左右 · 正中")
+        else:
+            lines.append(f"左右 · {'右' if x > 0 else '左'} {abs(x) * 100:.0f}%")
+        if abs(y) < 0.05:
+            lines.append("前后 · 居中")
+        else:
+            lines.append(f"前后 · {'前' if y > 0 else '后'} {abs(y) * 100:.0f}%")
+        if abs(z) < 0.05:
+            lines.append("高度 · 水平")
+        else:
+            lines.append(f"高度 · {'高' if z > 0 else '低'} {abs(z) * 100:.0f}%")
+        return "\n".join(lines)
+
+    def _refresh_spatial(self):
+        self.spatial_readout.setText(self._spatial_values_text())
+        enabled = self.spatial_check.isChecked()
+        self.spatial_pad.setEnabled(enabled)
+        self.spatial_hint.setEnabled(enabled)
+
+    def _on_spatial_toggle(self, checked: bool):
+        self._refresh_spatial()
+        self._save()
+
+    def _on_spatial_moved(self, *_):
+        self._refresh_spatial()
+        self._save()
+
+    def _apply_spatial_preset(self, values):
+        self.spatial_pad.set_values(*values, notify=False)
+        self._refresh_spatial()
+        self._save()
+
     def _load_values(self):
         cfg = self.config.mixer_cfg
         widgets = [self.output_row.edit, self.format_combo, self.preset_combo,
@@ -389,7 +480,8 @@ class MixerConfigPanel(QWidget):
                    self.suffix_check, self.folder_prefix_check,
                    self.output_prefix_check,
                    self.skip_check, self.streaming_spin,
-                   self.batch_parallel_check, self.metadata_check]
+                   self.batch_parallel_check, self.metadata_check,
+                   self.spatial_check, self.spatial_pad]
         for w in widgets:
             w.blockSignals(True)
         try:
@@ -456,6 +548,12 @@ class MixerConfigPanel(QWidget):
             self.metadata_check.setChecked(cfg.get("metadata_enabled", True))
             self.streaming_spin.setValue(cfg.get("streaming_threshold_minutes", 20))
             self.batch_parallel_check.setChecked(cfg.get("enable_batch_parallel", True))
+            spatial = cfg.get("spatial") or {}
+            self.spatial_check.setChecked(bool(spatial.get("enabled", False)))
+            self.spatial_pad.set_values(spatial.get("x", 0.0),
+                                        spatial.get("y", 0.0),
+                                        spatial.get("z", 0.0), notify=False)
+            self._refresh_spatial()
         finally:
             for w in widgets:
                 w.blockSignals(False)
@@ -490,6 +588,12 @@ class MixerConfigPanel(QWidget):
         cfg["metadata_enabled"] = self.metadata_check.isChecked()
         cfg["streaming_threshold_minutes"] = self.streaming_spin.value()
         cfg["enable_batch_parallel"] = self.batch_parallel_check.isChecked()
+        x, y, z = self.spatial_pad.values()
+        cfg["spatial"] = {
+            "enabled": self.spatial_check.isChecked(),
+            "x": round(x, 3), "y": round(y, 3), "z": round(z, 3),
+            "room": (cfg.get("spatial") or {}).get("room", 0.0),
+        }
         self.config.save()
         self.config_changed.emit()
 

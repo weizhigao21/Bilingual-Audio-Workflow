@@ -1,0 +1,142 @@
+"""实验性三维声像（spatial.py）的取值、渲染与混音接线。"""
+import unittest
+
+import numpy as np
+from pydub import AudioSegment
+
+from src.steps.audio_utils.mixing import mix_with_numpy
+from src.steps.audio_utils.spatial import (
+    is_active,
+    params_from_config,
+    spatialize,
+)
+
+SR = 48000
+
+
+def tone(seconds=0.6, frequency=1000, amplitude=0.5, sr=SR):
+    t = np.arange(int(seconds * sr)) / sr
+    return (amplitude * np.sin(2 * np.pi * frequency * t)).astype(np.float32)
+
+
+def high_energy(signal, sr=SR, cutoff=6000.0):
+    spectrum = np.abs(np.fft.rfft(signal))
+    freqs = np.fft.rfftfreq(len(signal), 1.0 / sr)
+    return float(np.sum(spectrum[freqs > cutoff] ** 2))
+
+
+def low_energy(signal, sr=SR, cutoff=1500.0):
+    spectrum = np.abs(np.fft.rfft(signal))
+    freqs = np.fft.rfftfreq(len(signal), 1.0 / sr)
+    return float(np.sum(spectrum[freqs < cutoff] ** 2))
+
+
+def pan(gain_signal, angle):
+    theta = np.deg2rad(angle)
+    return gain_signal * np.cos(theta / 2.0), gain_signal * np.sin(theta / 2.0)
+
+
+class ParamsTests(unittest.TestCase):
+    def test_defaults_disabled(self):
+        params = params_from_config({})
+        self.assertFalse(params["enabled"])
+        self.assertFalse(is_active(params))
+
+    def test_accepts_full_config_or_subdict(self):
+        sub = {"enabled": True, "x": 0.5, "y": -0.25, "z": 0.1, "room": 0.2}
+        self.assertEqual(params_from_config(sub), params_from_config({"spatial": sub}))
+
+    def test_clamps_and_ignores_garbage(self):
+        params = params_from_config(
+            {"spatial": {"enabled": "yes", "x": 5, "y": -9, "z": "abc", "room": 3}})
+        self.assertTrue(params["enabled"])
+        self.assertEqual((params["x"], params["y"], params["z"]), (1.0, -1.0, 0.0))
+        self.assertEqual(params["room"], 1.0)
+
+
+class SpatializeTests(unittest.TestCase):
+    def test_neutral_params_match_existing_equal_power_pan(self):
+        chunk = tone()
+        left, right = spatialize(chunk, SR, {"enabled": True, "x": 0.0, "y": 0.0,
+                                             "z": 0.0, "room": 0.0}, 55.0)
+        expect_left, expect_right = pan(chunk, 55.0)
+        np.testing.assert_allclose(left, expect_left, rtol=0, atol=1e-7)
+        np.testing.assert_allclose(right, expect_right, rtol=0, atol=1e-7)
+
+    def test_x_moves_energy_to_one_side(self):
+        chunk = tone()
+        params = {"enabled": True, "x": 0.8, "y": 0.0, "z": 0.0, "room": 0.0}
+        left, right = spatialize(chunk, SR, params, 90.0)
+        self.assertGreater(np.sum(right ** 2), np.sum(left ** 2) * 2.0)
+
+        params["x"] = -0.8
+        left, right = spatialize(chunk, SR, params, 90.0)
+        self.assertGreater(np.sum(left ** 2), np.sum(right ** 2) * 2.0)
+
+    def test_x_adds_interaural_delay_to_far_ear(self):
+        chunk = tone()
+        params = {"enabled": True, "x": 1.0, "y": 0.0, "z": 0.0, "room": 0.0}
+        left, right = spatialize(chunk, SR, params, 90.0)
+        # 声音偏右（角度 90 + 60 = 150）：右耳原样、左耳整体滞后
+        theta = np.deg2rad(150.0)
+        left_gain, right_gain = np.cos(theta / 2.0), np.sin(theta / 2.0)
+        itd = int(round(0.6 / 1000.0 * SR))
+        np.testing.assert_allclose(left[:itd], 0.0, atol=1e-6)
+        np.testing.assert_allclose(left[itd:], chunk[:-itd] * left_gain, atol=1e-5)
+        np.testing.assert_allclose(right, chunk * right_gain, atol=1e-5)
+
+    def test_back_position_dulls_high_frequencies(self):
+        chunk = tone(frequency=9000)
+        front = {"enabled": True, "x": 0.0, "y": 0.8, "z": 0.0, "room": 0.0}
+        back = {"enabled": True, "x": 0.0, "y": -1.0, "z": 0.0, "room": 0.0}
+        _, front_right = spatialize(chunk, SR, front, 90.0)
+        _, back_right = spatialize(chunk, SR, back, 90.0)
+        self.assertLess(high_energy(back_right), high_energy(front_right) * 0.5)
+        # 低频不该被一起砍掉，否则只是变小
+        self.assertGreater(low_energy(back_right), 0.0)
+
+    def test_height_tilts_high_band(self):
+        chunk = tone(frequency=9000)
+        up = {"enabled": True, "x": 0.0, "y": 0.0, "z": 1.0, "room": 0.0}
+        down = {"enabled": True, "x": 0.0, "y": 0.0, "z": -1.0, "room": 0.0}
+        _, up_right = spatialize(chunk, SR, up, 90.0)
+        _, down_right = spatialize(chunk, SR, down, 90.0)
+        self.assertGreater(high_energy(up_right), high_energy(down_right) * 2.0)
+
+    def test_room_adds_reflection_without_nan(self):
+        chunk = tone()
+        params = {"enabled": True, "x": 0.3, "y": -0.2, "z": 0.1, "room": 0.8}
+        left, right = spatialize(chunk, SR, params, 70.0)
+        self.assertTrue(np.all(np.isfinite(left)) and np.all(np.isfinite(right)))
+        self.assertEqual(len(left), len(chunk))
+
+
+def audio(samples, sr=SR, width=2):
+    samples = np.asarray(samples)
+    channels = samples.shape[1] if samples.ndim == 2 else 1
+    return AudioSegment(samples.astype({1: np.int8, 2: np.int16, 4: np.int32}[width]).tobytes(),
+                        sample_width=width, frame_rate=sr, channels=channels)
+
+
+class MixingIntegrationTests(unittest.TestCase):
+    def test_disabled_spatial_is_byte_identical(self):
+        original = audio(np.zeros((SR, 2), dtype=np.int16))
+        voice = audio((tone(0.4) * 8000).astype(np.int16))
+        baseline = mix_with_numpy(original, [(voice, 200, 60)],
+                                  spatial={"enabled": False, "x": 0.7, "y": -0.4, "z": 0.3})
+        explicit = mix_with_numpy(original, [(voice, 200, 60)])
+        self.assertEqual(baseline.raw_data, explicit.raw_data)
+
+    def test_enabled_spatial_still_mixes_and_shifts_energy(self):
+        original = audio(np.zeros((SR, 2), dtype=np.int16))
+        voice = audio((tone(0.4) * 8000).astype(np.int16))
+        out = mix_with_numpy(original, [(voice, 200, 90)],
+                             spatial={"enabled": True, "x": 0.9, "y": 0.0, "z": 0.0})
+        samples = np.frombuffer(out.raw_data, dtype=np.int16).reshape(-1, 2).astype(np.int32)
+        right = np.sum(samples[:, 1].astype(np.int64) ** 2)
+        left = np.sum(samples[:, 0].astype(np.int64) ** 2)
+        self.assertGreater(right, left * 2)
+
+
+if __name__ == "__main__":
+    unittest.main()

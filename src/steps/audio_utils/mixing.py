@@ -16,6 +16,9 @@ from .rms import (
     mask_speech_envelope,
     speech_intervals_from_positions,
 )
+from .spatial import is_active as spatial_is_active
+from .spatial import params_from_config as spatial_params_from_config
+from .spatial import spatialize
 
 # 单声道配音经恒定功率声像定位后，总功率相对“双声道同幅原音”会低
 # 3.01dB；自动音量模式补回这一层，匹配的才是落点后的电平。
@@ -182,9 +185,12 @@ def mix_with_numpy(original, mix_items, volume_db=0, auto_volume="off",
                    peak_mode="peak", high_quality=True, stop_check=None,
                    output_path=None, accumulator_path=None, item_callback=None,
                    max_workers=4, fit_clip_to_gap=False, fit_clip_max_speed=2.0,
-                   fit_gap_guard_ms=10):
+                   fit_gap_guard_ms=10, spatial=None):
     if np is None or not HAS_NUMPY:
         raise RuntimeError("高质量混音需要 numpy，请安装项目依赖")
+
+    spatial_cfg = spatial_params_from_config(spatial)
+    spatial_on = spatial_is_active(spatial_cfg)
 
     sample_width = original.sample_width
     frame_rate = original.frame_rate
@@ -447,8 +453,14 @@ def mix_with_numpy(original, mix_items, volume_db=0, auto_volume="off",
             left_gain = math.cos(angle_rad / 2.0)
             right_gain = math.sin(angle_rad / 2.0)
 
-            stereo[start_frame:end_frame, 0] += mix_chunk * left_gain
-            stereo[start_frame:end_frame, 1] += mix_chunk * right_gain
+            if spatial_on:
+                left_sig, right_sig = spatialize(
+                    mix_chunk, frame_rate, spatial_cfg, angle)
+                stereo[start_frame:end_frame, 0] += left_sig
+                stereo[start_frame:end_frame, 1] += right_sig
+            else:
+                stereo[start_frame:end_frame, 0] += mix_chunk * left_gain
+                stereo[start_frame:end_frame, 1] += mix_chunk * right_gain
 
             if i < 3:
                 logger.debug(f"[混音] 片段{i}: pos={pos_ms}ms, frames={mix_frames}, angle={angle}°, "
