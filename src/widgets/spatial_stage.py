@@ -137,7 +137,7 @@ class SpatialStage(QWidget):
         elif view == VIEW_SIDE:
             self._head_side(painter, cx, cy, unit)
         else:
-            self._head_top(painter, cx, cy, unit, show_labels=rect.width() >= 168)
+            self._head_top(painter, rect)
 
     def _head_front(self, painter, cx, cy, unit):
         """正面：颅顶椭圆 + 下颌收拢到下巴，两侧耳廓各一段弧。"""
@@ -187,8 +187,11 @@ class SpatialStage(QWidget):
         painter.drawArc(QRectF(cx - unit * 0.12, cy - unit * 0.06,
                                unit * 0.16, unit * 0.24), 60 * 16, 240 * 16)
 
-    def _head_top(self, painter, cx, cy, unit, show_labels=True):
-        """俯视：椭圆头形 + 两侧耳朵 + 指向正前方的鼻尖。"""
+    def _head_top(self, painter, rect):
+        """俯视：椭圆头形 + 两侧耳朵 + 指向正前方的鼻尖，四角标前后左右。"""
+        unit = self._unit(rect) * 1.15
+        cx = rect.center().x()
+        cy = rect.center().y() + 2
         w, h = unit * 0.30, unit * 0.36
         painter.drawEllipse(QPointF(cx, cy), w, h)
         for sign in (-1, 1):
@@ -200,19 +203,18 @@ class SpatialStage(QWidget):
         nose.lineTo(cx + unit * 0.05, cy - h * 0.94)
         painter.drawPath(nose)
 
-        if not show_labels:
-            return
+        # 方向标注贴在卡片边缘，避开头部与轴线
         font = QFont(FONT_FAMILY)
         font.setPixelSize(FONT_AUX)
         painter.setFont(font)
         painter.setPen(_TEXT)
-        painter.drawText(QRectF(cx - 10, cy - h - unit * 0.34, 20, 14),
+        painter.drawText(QRectF(cx - 12, rect.top() + 24, 24, 14),
                          Qt.AlignmentFlag.AlignCenter, "前")
-        painter.drawText(QRectF(cx - 12, cy + h + unit * 0.12, 24, 14),
+        painter.drawText(QRectF(cx - 12, rect.bottom() - 20, 24, 14),
                          Qt.AlignmentFlag.AlignCenter, "后")
-        painter.drawText(QRectF(cx - w - unit * 0.42, cy - 7, 24, 14),
+        painter.drawText(QRectF(rect.left() + 4, cy - 22, 22, 14),
                          Qt.AlignmentFlag.AlignCenter, "左")
-        painter.drawText(QRectF(cx + w + unit * 0.20, cy - 7, 24, 14),
+        painter.drawText(QRectF(rect.right() - 26, cy - 22, 22, 14),
                          Qt.AlignmentFlag.AlignCenter, "右")
 
     def _draw_axes(self, painter, rect, view):
