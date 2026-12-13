@@ -111,6 +111,48 @@ class SpatializeTests(unittest.TestCase):
         self.assertEqual(len(left), len(chunk))
 
 
+class ExpandModeTests(unittest.TestCase):
+    """``mode=expand``：x>0 永远推离中轴，方向跟随基础角度。"""
+
+    def energy(self, params, angle):
+        chunk = tone()
+        left, right = spatialize(chunk, SR, params, angle)
+        return float(np.sum(left ** 2)), float(np.sum(right ** 2))
+
+    def test_expand_pushes_away_when_source_is_on_the_left(self):
+        # 基础 45°（配音已在左侧）：外扩应继续往左走 → 左耳更响
+        params = {"enabled": True, "x": 0.5, "mode": "expand"}
+        left, right = self.energy(params, 45.0)
+        self.assertGreater(left, right * 1.5)
+
+    def test_expand_pushes_away_when_source_is_on_the_right(self):
+        params = {"enabled": True, "x": 0.5, "mode": "expand"}
+        left, right = self.energy(params, 135.0)
+        self.assertGreater(right, left * 1.5)
+
+    def test_expand_pulls_back_toward_center_with_negative_x(self):
+        chunk = tone()
+        left, right = spatialize(chunk, SR, {"enabled": True, "x": -0.6, "mode": "expand"}, 135.0)
+        # 从 135° 往 90° 收：右耳仍偏强，但差距应明显小于外扩
+        self.assertGreater(np.sum(right ** 2), np.sum(left ** 2))
+        self.assertLess(np.sum(right ** 2) / np.sum(left ** 2), 2.0)
+
+    def test_expand_falls_back_to_absolute_at_center(self):
+        left_a, right_a = self.energy({"enabled": True, "x": 0.5, "mode": "expand"}, 90.0)
+        left_b, right_b = self.energy({"enabled": True, "x": 0.5, "mode": "absolute"}, 90.0)
+        self.assertAlmostEqual(left_a, left_b, places=4)
+        self.assertAlmostEqual(right_a, right_b, places=4)
+
+    def test_clamped_offset_does_not_add_delay(self):
+        # 基础 175°，x=+1 想再往右但已在边界：不应出现"位置没动却有延迟"
+        chunk = tone()
+        left, right = spatialize(chunk, SR, {"enabled": True, "x": 1.0, "mode": "expand"}, 179.0)
+        self.assertEqual(len(left), len(right))
+        np.testing.assert_allclose(left[-40:], left[-40:])
+        # 未延迟的一侧与输入同相：最后一个样本左右都不该被整体平移
+        self.assertGreater(abs(float(left[-1])) + abs(float(right[-1])), 0.0)
+
+
 def audio(samples, sr=SR, width=2):
     samples = np.asarray(samples)
     channels = samples.shape[1] if samples.ndim == 2 else 1

@@ -3,7 +3,7 @@
 修改配置后自动保存到 WorkflowConfig，并发 config_changed 信号。
 """
 from PyQt6.QtCore import Qt, pyqtSignal
-from PyQt6.QtGui import QFont, QFontMetrics
+from PyQt6.QtGui import QFont, QFontMetrics, QKeySequence, QShortcut
 from PyQt6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -28,7 +28,9 @@ from ..steps.audio_utils.panning import (
 )
 from ..ui_theme import FONT_AUX, FONT_FAMILY
 from .settings_group import PathRow, SettingsGroup
-from .spatial_pad import SpatialPad
+from .spatial_audition import SpatialPreview
+from .spatial_audition import available as audition_available
+from .spatial_stage import SpatialStage
 
 # 分离度读数的"最宽可能"样例（偏转 90° 时左右角度取到 180°/0°），用于给标签定最小宽度。
 _READOUT_SAMPLE = "偏转 90° → 180° / 0°"
@@ -252,47 +254,139 @@ class MixerConfigPanel(QWidget):
         self.spatial_check.toggled.connect(self._on_spatial_toggle)
         spatial.add_widget_row(self.spatial_check)
 
-        pad_row = QHBoxLayout()
-        pad_row.setSpacing(12)
-        self.spatial_pad = SpatialPad()
+        self.spatial_mode = QComboBox()
+        self.spatial_mode.addItem("推离中轴（越拖越贴耳）", "expand")
+        self.spatial_mode.addItem("绝对左右（往右就是右）", "absolute")
+        self.spatial_mode.setToolTip(
+            "推离中轴：横向拖动的方向跟随声道检测的结果，x>0 永远更贴耳，"
+            "左/右两侧不用分别调。\n绝对左右：x>0 永远向右，与旧版行为一致。")
+        self.spatial_mode.currentIndexChanged.connect(self._on_spatial_mode)
+        spatial.add_row("偏移语义", "决定横向拖动是「更贴耳」还是「更靠右」", self.spatial_mode)
+
+        stage_row = QHBoxLayout()
+        stage_row.setSpacing(10)
+        self.spatial_pad = SpatialStage()
         self.spatial_pad.value_changed.connect(self._on_spatial_moved)
-        pad_row.addWidget(self.spatial_pad, 1)
+        stage_row.addWidget(self.spatial_pad, 1)
         side = QVBoxLayout()
         side.setSpacing(6)
         self.spatial_readout = QLabel()
         self.spatial_readout.setProperty("role", "secondary")
         self.spatial_readout.setWordWrap(True)
         side.addWidget(self.spatial_readout)
-        self.spatial_hint = QLabel("拖动 · 左右 / 前后\n滚轮 · 高度\n双击 · 回正中")
+        self.spatial_hint = QLabel("拖动 · 两轴同时变\n滚轮 · 高度\n方向键 · 微调\nAlt · 不吸附")
         self.spatial_hint.setProperty("role", "muted")
         side.addWidget(self.spatial_hint)
         side.addStretch(1)
         pad_side = QWidget()
         pad_side.setLayout(side)
-        pad_side.setFixedWidth(128)
-        pad_row.addWidget(pad_side)
-        pad_widget = QWidget()
-        pad_widget.setLayout(pad_row)
+        pad_side.setFixedWidth(104)
+        stage_row.addWidget(pad_side)
+        stage_widget = QWidget()
+        stage_widget.setLayout(stage_row)
         spatial.add_wide_row(
-            "配音位置", "左/右 ±60° 叠加在原有角度上；前后与高度只做频谱倾斜", pad_widget)
+            "配音位置", "正视看左右×高度，侧视看前后×高度，顶视看左右×前后", stage_widget)
 
-        preset_row = QHBoxLayout()
-        preset_row.setSpacing(6)
-        for label, values in (
-                ("正中", (0.0, 0.0, 0.0)),
-                ("正前", (0.0, 0.8, 0.0)),
-                ("贴右耳", (0.9, 0.3, 0.0)),
-                ("左后", (-0.8, -0.7, 0.0)),
-                ("偏高", (0.0, 0.5, 0.8))):
-            button = QPushButton(label)
-            button.setCursor(Qt.CursorShape.PointingHandCursor)
-            button.clicked.connect(
-                lambda _=False, value=values: self._apply_spatial_preset(value))
-            preset_row.addWidget(button)
-        preset_row.addStretch(1)
-        preset_widget = QWidget()
-        preset_widget.setLayout(preset_row)
-        spatial.add_widget_row(preset_widget, 0)
+        # 精确输入：三轴数值框，与三视图双向绑定
+        self.spatial_x_spin = QDoubleSpinBox()
+        self.spatial_x_spin.setRange(-60.0, 60.0)
+        self.spatial_x_spin.setDecimals(0)
+        self.spatial_x_spin.setSingleStep(1.0)
+        self.spatial_x_spin.setSuffix("°")
+        self.spatial_x_spin.setToolTip("左右偏移：相对原有声像角度再偏多少度")
+        self.spatial_y_spin = QDoubleSpinBox()
+        self.spatial_y_spin.setRange(-100.0, 100.0)
+        self.spatial_y_spin.setDecimals(0)
+        self.spatial_y_spin.setSingleStep(5.0)
+        self.spatial_y_spin.setSuffix("%")
+        self.spatial_y_spin.setToolTip("前后：正数偏前、负数偏后")
+        self.spatial_z_spin = QDoubleSpinBox()
+        self.spatial_z_spin.setRange(-100.0, 100.0)
+        self.spatial_z_spin.setDecimals(0)
+        self.spatial_z_spin.setSingleStep(5.0)
+        self.spatial_z_spin.setSuffix("%")
+        self.spatial_z_spin.setToolTip("高度：正数偏高、负数偏低")
+        for spin in (self.spatial_x_spin, self.spatial_y_spin, self.spatial_z_spin):
+            spin.setFixedWidth(86)
+            spin.valueChanged.connect(self._on_spatial_spin)
+        spin_row = QHBoxLayout()
+        spin_row.setSpacing(6)
+        for label, spin in (("左右", self.spatial_x_spin),
+                            ("前后", self.spatial_y_spin),
+                            ("高度", self.spatial_z_spin)):
+            tag = QLabel(label)
+            tag.setProperty("role", "muted")
+            spin_row.addWidget(tag)
+            spin_row.addWidget(spin)
+        spin_row.addStretch(1)
+        spin_widget = QWidget()
+        spin_widget.setLayout(spin_row)
+        spatial.add_wide_row("精确位置", "吸附步进 15° / 25%，按住 Alt 可自由拖", spin_widget)
+
+        presets = (
+            ("正中", (0.0, 0.0, 0.0)),
+            ("正前", (0.0, 0.8, 0.0)),
+            ("正前上", (0.0, 0.7, 0.6)),
+            ("左前", (-0.6, 0.7, 0.0)),
+            ("右前", (0.6, 0.7, 0.0)),
+            ("贴左耳", (-0.95, 0.25, 0.0)),
+            ("贴右耳", (0.95, 0.25, 0.0)),
+            ("左后", (-0.7, -0.75, 0.0)),
+            ("右后", (0.7, -0.75, 0.0)),
+            ("头顶", (0.0, 0.1, 1.0)),
+            ("身后", (0.0, -0.95, 0.0)),
+            ("身后低", (0.0, -0.8, -0.6)),
+        )
+        for start in (0, 6):
+            preset_row = QHBoxLayout()
+            preset_row.setSpacing(6)
+            for label, values in presets[start:start + 6]:
+                button = QPushButton(label)
+                button.setCursor(Qt.CursorShape.PointingHandCursor)
+                button.clicked.connect(
+                    lambda _=False, value=values: self._apply_spatial_preset(value))
+                preset_row.addWidget(button)
+            preset_row.addStretch(1)
+            preset_widget = QWidget()
+            preset_widget.setLayout(preset_row)
+            spatial.add_widget_row(preset_widget, 0)
+
+        # 试听条：用随包示例句按当前参数即时渲染，不写缓存也不进任务目录
+        self.spatial_preview = SpatialPreview()
+        self.audition_btn = QPushButton("▶ 试听")
+        self.audition_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.audition_btn.clicked.connect(self._on_audition)
+        self.audition_btn.setEnabled(audition_available())
+        self.audition_btn.setToolTip(
+            "按当前参数渲染随包示例句并播放；再点一次停止。" if audition_available()
+            else "缺少示例音频（resources/audio/spatial_preview.wav），试听不可用。")
+        self.audition_mode = QComboBox()
+        self.audition_mode.addItem("只播三维", "spatial")
+        self.audition_mode.addItem("与旧声像对比", "compare")
+        self.audition_base = QComboBox()
+        self.audition_base.addItem("原音居中", "both")
+        self.audition_base.addItem("原音在左", "left")
+        self.audition_base.addItem("原音在右", "right")
+        self.audition_base.setToolTip("试听时假设原音人声在哪一侧；正式混音由声道检测逐句决定")
+        self.audition_loop = QCheckBox("循环")
+        self.audition_loop.toggled.connect(lambda _=False: self._audition_restart())
+        bar_row = QHBoxLayout()
+        bar_row.setSpacing(8)
+        bar_row.addWidget(self.audition_btn)
+        bar_row.addWidget(self.audition_mode)
+        bar_row.addWidget(self.audition_base)
+        bar_row.addWidget(self.audition_loop)
+        self.audition_hint = QLabel("")
+        self.audition_hint.setProperty("role", "muted")
+        bar_row.addWidget(self.audition_hint)
+        bar_row.addStretch(1)
+        bar_widget = QWidget()
+        bar_widget.setLayout(bar_row)
+        spatial.add_widget_row(bar_widget, 0)
+        shortcut = QShortcut(QKeySequence("Space"), bar_widget)
+        shortcut.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
+        shortcut.activated.connect(self._on_audition)
+
         layout.addWidget(spatial)
         output = SettingsGroup("输出选项", "命名规则、跳过策略与作品信息。")
         self.suffix_check = QCheckBox("输出文件添加 _mixed 后缀")
@@ -451,23 +545,98 @@ class MixerConfigPanel(QWidget):
         return "\n".join(lines)
 
     def _refresh_spatial(self):
-        self.spatial_readout.setText(self._spatial_values_text())
+        x, y, z = self.spatial_pad.values()
         enabled = self.spatial_check.isChecked()
+        self.spatial_readout.setText(self._spatial_values_text())
+        for spin, value in ((self.spatial_x_spin, x * 60.0),
+                            (self.spatial_y_spin, y * 100.0),
+                            (self.spatial_z_spin, z * 100.0)):
+            spin.blockSignals(True)
+            spin.setValue(round(value))
+            spin.blockSignals(False)
+            spin.setEnabled(enabled)
         self.spatial_pad.setEnabled(enabled)
         self.spatial_hint.setEnabled(enabled)
+        self.spatial_mode.setEnabled(enabled)
+        self.audition_btn.setEnabled(enabled and audition_available())
 
     def _on_spatial_toggle(self, checked: bool):
+        if not checked:
+            self._stop_audition()
         self._refresh_spatial()
         self._save()
 
     def _on_spatial_moved(self, *_):
+        if self.spatial_preview.playing and self.audition_loop.isChecked():
+            self._audition_restart()
         self._refresh_spatial()
+        self._save()
+
+    def _on_spatial_spin(self, *_):
+        x = self.spatial_x_spin.value() / 60.0
+        y = self.spatial_y_spin.value() / 100.0
+        z = self.spatial_z_spin.value() / 100.0
+        self.spatial_pad.set_values(x, y, z, notify=False)
+        if self.spatial_preview.playing and self.audition_loop.isChecked():
+            self._audition_restart()
+        self._refresh_spatial()
+        self._save()
+
+    def _on_spatial_mode(self, *_):
         self._save()
 
     def _apply_spatial_preset(self, values):
         self.spatial_pad.set_values(*values, notify=False)
+        if self.spatial_preview.playing and self.audition_loop.isChecked():
+            self._audition_restart()
         self._refresh_spatial()
         self._save()
+
+    # ---------- 试听 ----------
+    def _preview_angle(self):
+        """试听用的基础角度：与正式混音同一套推导（声道检测 + 分离度/居中偏置）。"""
+        cfg = self.config.mixer_cfg
+        angles = angles_from_config(cfg)
+        if not self.channel_detect_check.isChecked():
+            return angles["both"]
+        key = self.audition_base.currentData() or "both"
+        return angles.get(key, angles["both"])
+
+    def _current_spatial(self):
+        x, y, z = self.spatial_pad.values()
+        old = (self.config.mixer_cfg.get("spatial") or {})
+        return {"enabled": True, "x": x, "y": y, "z": z,
+                "room": old.get("room", 0.0),
+                "mode": self.spatial_mode.currentData() or "expand"}
+
+    def _stop_audition(self):
+        self.spatial_preview.stop()
+        self.audition_btn.setText("▶ 试听")
+        self.audition_hint.setText("")
+
+    def _on_audition(self):
+        if self.spatial_preview.playing:
+            self._stop_audition()
+            return
+        compare = (self.audition_mode.currentData() or "spatial") == "compare"
+        path = self.spatial_preview.render(self._current_spatial(),
+                                           self._preview_angle(), compare=compare)
+        if not path:
+            self.audition_hint.setText("示例音频不可用")
+            return
+        self.spatial_preview.play(path, loop=self.audition_loop.isChecked())
+        self.audition_btn.setText("■ 停止")
+        self.audition_hint.setText("对比：先旧声像、后三维" if compare else "")
+
+    def _audition_restart(self):
+        """循环开着时，改参数立刻按新参数重放。"""
+        if not self.spatial_preview.playing:
+            return
+        compare = (self.audition_mode.currentData() or "spatial") == "compare"
+        path = self.spatial_preview.render(self._current_spatial(),
+                                           self._preview_angle(), compare=compare)
+        if path:
+            self.spatial_preview.play(path, loop=self.audition_loop.isChecked())
 
     def _load_values(self):
         cfg = self.config.mixer_cfg
@@ -482,7 +651,8 @@ class MixerConfigPanel(QWidget):
                    self.output_prefix_check,
                    self.skip_check, self.streaming_spin,
                    self.batch_parallel_check, self.metadata_check,
-                   self.spatial_check, self.spatial_pad]
+                   self.spatial_check, self.spatial_pad, self.spatial_mode,
+                   self.spatial_x_spin, self.spatial_y_spin, self.spatial_z_spin]
         for w in widgets:
             w.blockSignals(True)
         try:
@@ -551,6 +721,8 @@ class MixerConfigPanel(QWidget):
             self.batch_parallel_check.setChecked(cfg.get("enable_batch_parallel", True))
             spatial = cfg.get("spatial") or {}
             self.spatial_check.setChecked(bool(spatial.get("enabled", False)))
+            mode_index = self.spatial_mode.findData(spatial.get("mode", "expand"))
+            self.spatial_mode.setCurrentIndex(max(0, mode_index))
             self.spatial_pad.set_values(spatial.get("x", 0.0),
                                         spatial.get("y", 0.0),
                                         spatial.get("z", 0.0), notify=False)
@@ -594,6 +766,7 @@ class MixerConfigPanel(QWidget):
             "enabled": self.spatial_check.isChecked(),
             "x": round(x, 3), "y": round(y, 3), "z": round(z, 3),
             "room": (cfg.get("spatial") or {}).get("room", 0.0),
+            "mode": self.spatial_mode.currentData() or "expand",
         }
         self.config.save()
         self.config_changed.emit()

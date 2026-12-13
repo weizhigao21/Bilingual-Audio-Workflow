@@ -18,6 +18,8 @@ a = Analysis(
         (os.path.join(BASE_DIR, 'resources', 'configs', 'workflow_config.default.json'), os.path.join('resources', 'configs')),
         # 声笺风格 QSS 引用的勾选图标（.spec 排除 Qt6Svg，只能用 PNG）
         (os.path.join(BASE_DIR, 'resources', 'ui'), os.path.join('resources', 'ui')),
+        # 三维声像试听用的示例句（固定素材，A/B 才有可比性）
+        (os.path.join(BASE_DIR, 'resources', 'audio'), os.path.join('resources', 'audio')),
     ],
     hiddenimports=[
         'edge_tts',

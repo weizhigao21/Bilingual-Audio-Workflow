@@ -153,10 +153,12 @@ DEFAULT_CONFIG = {
         "channel_separation": 45,
         "channel_center_bias": 30,
         # 三维声像（audio_utils/spatial.py）：x 左右、y 前后（负=后）、
-        # z 高度，均为 -1..1；room 是附加反射量。默认开启但停在正中
+        # z 高度，均为 -1..1；room 是附加反射量；mode 决定 x 的方向语义
+        # （expand=推离中轴/贴耳，absolute=绝对左右）。默认开启但停在正中
         # （0,0,0）——此时不进入任何滤波分支，混音结果与旧版逐样本一致，
         # 面板上拖一下才开始改变声像。
-        "spatial": {"enabled": True, "x": 0.0, "y": 0.0, "z": 0.0, "room": 0.0},
+        "spatial": {"enabled": True, "x": 0.0, "y": 0.0, "z": 0.0,
+                    "room": 0.0, "mode": "expand"},
         "metadata_enabled": True,
         "metadata_fields": {
             "title": True, "artist": True, "album": True,

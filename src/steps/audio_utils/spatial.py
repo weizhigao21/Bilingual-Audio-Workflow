@@ -25,7 +25,13 @@ MAX_ITD_MS = 0.6
 BACK_LEVEL_DB = 1.5
 FRONT_LEVEL_DB = 0.8
 
-DEFAULT = {"enabled": False, "x": 0.0, "y": 0.0, "z": 0.0, "room": 0.0}
+DEFAULT = {"enabled": False, "x": 0.0, "y": 0.0, "z": 0.0, "room": 0.0,
+           "mode": "expand"}
+# 偏移语义：
+# - ``expand``（默认）——x>0 永远把配音推离中轴（更贴耳），x<0 拉回中间；
+#   方向由基础角度决定，所以"声道检测"给出的左/右不会和手动偏移打架。
+# - ``absolute``——x>0 永远向右、x<0 永远向左，旧版行为。
+MODES = ("expand", "absolute")
 
 _LOWPASS_KERNELS = {}
 
@@ -55,6 +61,7 @@ def params_from_config(cfg):
         "y": number("y", -1.0, 1.0),
         "z": number("z", -1.0, 1.0),
         "room": number("room", 0.0, 1.0),
+        "mode": raw.get("mode") if raw.get("mode") in MODES else "expand",
     }
 
 
@@ -134,8 +141,18 @@ def spatialize(chunk, frame_rate, params, angle_deg):
     y = float(params.get("y", 0.0))
     z = float(params.get("z", 0.0))
     room = float(params.get("room", 0.0))
+    mode = params.get("mode") if params.get("mode") in MODES else "expand"
 
-    angle = max(0.0, min(180.0, float(angle_deg) + x * MAX_AZIMUTH_OFFSET))
+    base = max(0.0, min(180.0, float(angle_deg)))
+    offset = x * MAX_AZIMUTH_OFFSET
+    if mode == "expand":
+        # 以基础角度为中轴参考：x>0 外扩（更贴耳）、x<0 内收（回到中间）。
+        # 正中（判不出左右）时没有"外"可言，退回绝对方向。
+        lean = 90.0 - base
+        if abs(lean) >= 1.0:
+            offset = x * MAX_AZIMUTH_OFFSET * (-1.0 if lean > 0 else 1.0)
+    angle = max(0.0, min(180.0, base + offset))
+    effective = angle - base
     theta = math.radians(angle)
     left_gain = math.cos(theta / 2.0)
     right_gain = math.sin(theta / 2.0)
@@ -147,12 +164,13 @@ def spatialize(chunk, frame_rate, params, angle_deg):
     if gain != 1.0:
         signal = signal * gain
 
-    # 双耳延迟只由用户显式的 x 决定：中性参数时完全不引入相位差，
-    # 保证"启用但全零"与原输出逐样本一致。
-    itd = int(round(abs(x) * MAX_ITD_MS / 1000.0 * frame_rate))
-    if itd > 0 and x < 0:
+    # 双耳延迟跟随"实际挪动的方向"：被夹在中轴边界时 effective 为 0，
+    # 不引入相位差，避免出现"左右不动却有延迟"的怪声。
+    amount = min(1.0, abs(effective) / MAX_AZIMUTH_OFFSET) if MAX_AZIMUTH_OFFSET else 0.0
+    itd = int(round(amount * MAX_ITD_MS / 1000.0 * frame_rate))
+    if itd > 0 and effective < 0:
         left, right = signal, _delayed(signal, itd)
-    elif itd > 0 and x > 0:
+    elif itd > 0 and effective > 0:
         left, right = _delayed(signal, itd), signal
     else:
         left = right = signal
