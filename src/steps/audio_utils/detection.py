@@ -296,8 +296,16 @@ def find_nearest_onset(mono_samples, sr, target_ms, search_start_ms, search_end_
         return target_ms
 
 
-def detect_angles_parallel(original_audio, audio_files, channel_map, max_workers=4):
+def detect_angles_parallel(original_audio, audio_files, channel_map, max_workers=4,
+                           want_sides=False):
+    """逐片段判定原音人声在哪一侧，并换算成配音的声像角度。
+
+    ``want_sides=True`` 时返回 ``{文件名: (角度, 'left'/'right'/'both')}``，
+    供三维声像区分"真的在某一侧"和"居中/判不出"，否则只返回角度（旧行为）。
+    """
     if not HAS_NUMPY:
+        if want_sides:
+            return {af["filename"]: (180, 'both') for af in audio_files}
         return {af["filename"]: 180 for af in audio_files}
 
     sr = original_audio.frame_rate
@@ -372,10 +380,14 @@ def detect_angles_parallel(original_audio, audio_files, channel_map, max_workers
 
     results = {}
     thread_count = min(max_workers, len(audio_files))
+
+    def _store(fn, vc, angle):
+        results[fn] = (angle, vc) if want_sides else angle
+
     if thread_count <= 1:
         for af in audio_files:
             fn, vc, angle, conf = detect_one(af)
-            results[fn] = angle
+            _store(fn, vc, angle)
             logger.debug(f"[检测] {fn} 人声在{vc}(置信{conf:.2f}) → 混音角度{angle}°")
     else:
         # 复用共享检测池：外层（批量任务）与内层（本段检测）同池排队，
@@ -384,6 +396,6 @@ def detect_angles_parallel(original_audio, audio_files, channel_map, max_workers
         futures = _submit_pan_detection(detect_one, audio_files, max_workers)
         for future in as_completed(futures):
             fn, vc, angle, conf = future.result()
-            results[fn] = angle
+            _store(fn, vc, angle)
             logger.debug(f"[检测] {fn} 人声在{vc}(置信{conf:.2f}) → 混音角度{angle}°")
     return results

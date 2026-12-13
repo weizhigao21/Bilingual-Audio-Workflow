@@ -158,7 +158,8 @@ DEFAULT_CONFIG = {
         # （0,0,0）——此时不进入任何滤波分支，混音结果与旧版逐样本一致，
         # 面板上拖一下才开始改变声像。
         "spatial": {"enabled": True, "x": 0.0, "y": 0.0, "z": 0.0,
-                    "room": 0.0, "mode": "expand"},
+                    "room": 0.0, "mode": "expand",
+                    "center": "follow", "center_deg": 0.0},
         "metadata_enabled": True,
         "metadata_fields": {
             "title": True, "artist": True, "album": True,

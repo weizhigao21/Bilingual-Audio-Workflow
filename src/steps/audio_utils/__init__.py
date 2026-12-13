@@ -43,6 +43,9 @@ from .rms import (
     compute_rms_envelope,
     interpolate_envelope,
 )
+from .spatial import is_active as spatial_active
+from .spatial import params_from_config as spatial_params
+from .spatial import resolve_center_angle
 
 __all__ = [
     "HAS_NUMPY", "np", "logger", "_get_pan_detect_executor",
@@ -56,6 +59,7 @@ __all__ = [
     "compute_rms_db", "_mono_float_from_frames",
     "compute_rms_envelope", "interpolate_envelope",
     "mix_with_numpy",
+    "spatial_active", "spatial_params", "resolve_center_angle",
     "extract_audio_from_video",
     "export_audio_ffmpeg", "resample_audio",
     "replace_audio_in_video", "_run_ffmpeg",

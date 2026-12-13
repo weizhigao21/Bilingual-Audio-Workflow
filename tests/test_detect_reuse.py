@@ -141,6 +141,19 @@ class DetectReuseTests(unittest.TestCase):
         self.assertAlmostEqual(
             float(profile[k0:k1 + 1].sum()), float(per_frame.sum()), places=4)
 
+    def test_want_sides_returns_angle_with_side(self):
+        """want_sides=True 时多带一个声道判定，角度与旧调用完全一致。"""
+        for kind in ("left", "right", "both"):
+            original = _build_scenario(kind, 30, seed=11)
+            audio_files = [{"filename": "a.mp3", "timestamp_ms": 3000}]
+            got = detect_angles_parallel(original, audio_files, CHANNEL_MAP,
+                                         max_workers=1, want_sides=True)
+            angle, side = got["a.mp3"]
+            self.assertEqual(
+                angle, detect_angles_parallel(
+                    original, audio_files, CHANNEL_MAP, max_workers=1)["a.mp3"])
+            self.assertEqual(side, kind, f"{kind} 的声道判定不符")
+
     def test_mono_shortcut_returns_both_without_profile(self):
         mono = (np.column_stack([_speech(int(30 * SR), seed=1)]).ravel() * 32767)
         original = SimpleNamespace(

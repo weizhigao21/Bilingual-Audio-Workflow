@@ -29,6 +29,8 @@ from .audio_utils import (
     mix_with_numpy,
     replace_audio_in_video,
     resample_audio,
+    resolve_center_angle,
+    spatial_params,
 )
 from .audio_utils.decode import load_audio_segment
 from .audio_utils.ffmpeg_utils import probe_audio
@@ -197,17 +199,25 @@ def _mix_single_task_impl(task: TaskInfo, config: WorkflowConfig,
             # 声道→角度映射由 panning 统一算出（分离度 + 居中偏置），
             # 面板保存与这里必须走同一个函数，否则"看到的"和"混音的"不是一套。
             channel_map = angles_from_config(cfg)
+            spatial_cfg = spatial_params(cfg)
             with perf.span("声道检测"):
-                per_file_angles = detect_angles_parallel(
+                detected = detect_angles_parallel(
                     original_audio, audio_files, channel_map,
-                    max_workers=cfg.get("thread_count", 4)
+                    max_workers=cfg.get("thread_count", 4),
+                    want_sides=True,
                 )
+            # 「居中声源」：检测判不出左右时，允许单独指定落点（跟随/正中/偏置）
+            per_file_angles = {
+                fname: resolve_center_angle(angle, spatial_cfg, side == "both")
+                for fname, (angle, side) in detected.items()
+            }
             # 左/右指配音摆放的声相（θ<45°→偏左，θ>135°→偏右），并非原人声所在声道。
             # 增益 left=cos(θ/2)、right=sin(θ/2)。channel_map 默认把原音在左→配音放右(155°)、
             # 原音在右→配音放左(25°)，故统计的“偏左”通常对应原音偏右。
-            pan_left = sum(1 for a in per_file_angles.values() if a < 45)
-            pan_right = sum(1 for a in per_file_angles.values() if a > 135)
-            pan_center = len(per_file_angles) - pan_left - pan_right
+            raw_angles = [angle for angle, _side in detected.values()]
+            pan_left = sum(1 for a in raw_angles if a < 45)
+            pan_right = sum(1 for a in raw_angles if a > 135)
+            pan_center = len(raw_angles) - pan_left - pan_right
             _log(
                 f"[混音] 配音声相: 偏左{pan_left} 居中{pan_center} 偏右{pan_right}"
                 f" (共{len(per_file_angles)}，原音一般放对侧)"

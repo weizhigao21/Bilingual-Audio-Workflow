@@ -26,6 +26,7 @@ from ..steps.audio_utils.panning import (
     describe,
     params_from_config,
 )
+from ..steps.audio_utils.spatial import resolve_center_angle
 from ..ui_theme import FONT_AUX, FONT_FAMILY
 from .settings_group import PathRow, SettingsGroup
 from .spatial_audition import SpatialPreview
@@ -254,19 +255,26 @@ class MixerConfigPanel(QWidget):
         self.spatial_check.toggled.connect(self._on_spatial_toggle)
         spatial.add_widget_row(self.spatial_check)
 
-        self.spatial_mode = QComboBox()
-        self.spatial_mode.addItem("推离中轴（越拖越贴耳）", "expand")
-        self.spatial_mode.addItem("绝对左右（往右就是右）", "absolute")
-        self.spatial_mode.setToolTip(
-            "推离中轴：横向拖动的方向跟随声道检测的结果，x>0 永远更贴耳，"
-            "左/右两侧不用分别调。\n绝对左右：x>0 永远向右，与旧版行为一致。")
-        self.spatial_mode.currentIndexChanged.connect(self._on_spatial_mode)
-        spatial.add_row("偏移语义", "决定横向拖动是「更贴耳」还是「更靠右」", self.spatial_mode)
+        toggle_row = QHBoxLayout()
+        toggle_row.setSpacing(16)
+        toggle_row.addWidget(self.spatial_check)
+        self.spatial_mirror = QCheckBox("左右镜像")
+        self.spatial_mirror.setToolTip(
+            "勾选后横向拖动是「左右对称外扩」：往哪边拖都会把配音推离中轴、更贴同侧耳朵，"
+            "左右两侧不用分别调。\n取消勾选则退回绝对左右（往右就是右），与旧版行为一致。")
+        self.spatial_mirror.toggled.connect(self._on_spatial_mode)
+        toggle_row.addWidget(self.spatial_mirror)
+        toggle_row.addStretch(1)
+        toggle_widget = QWidget()
+        toggle_widget.setLayout(toggle_row)
+        spatial.add_widget_row(toggle_widget)
 
         stage_row = QHBoxLayout()
         stage_row.setSpacing(10)
         self.spatial_pad = SpatialStage()
         self.spatial_pad.value_changed.connect(self._on_spatial_moved)
+        self.spatial_pad.setToolTip(
+            "拖动圆点 · 同时改该视图两轴；滚轮 · 高度；方向键 · 微调（Shift 5%）；Alt · 不吸附；0 · 回正中")
         stage_row.addWidget(self.spatial_pad, 1)
         side = QVBoxLayout()
         side.setSpacing(6)
@@ -274,9 +282,6 @@ class MixerConfigPanel(QWidget):
         self.spatial_readout.setProperty("role", "secondary")
         self.spatial_readout.setWordWrap(True)
         side.addWidget(self.spatial_readout)
-        self.spatial_hint = QLabel("拖动 · 两轴同时变\n滚轮 · 高度\n方向键 · 微调\nAlt · 不吸附")
-        self.spatial_hint.setProperty("role", "muted")
-        side.addWidget(self.spatial_hint)
         side.addStretch(1)
         pad_side = QWidget()
         pad_side.setLayout(side)
@@ -337,19 +342,43 @@ class MixerConfigPanel(QWidget):
             ("身后", (0.0, -0.95, 0.0)),
             ("身后低", (0.0, -0.8, -0.6)),
         )
-        for start in (0, 6):
-            preset_row = QHBoxLayout()
-            preset_row.setSpacing(6)
-            for label, values in presets[start:start + 6]:
-                button = QPushButton(label)
-                button.setCursor(Qt.CursorShape.PointingHandCursor)
-                button.clicked.connect(
-                    lambda _=False, value=values: self._apply_spatial_preset(value))
-                preset_row.addWidget(button)
-            preset_row.addStretch(1)
-            preset_widget = QWidget()
-            preset_widget.setLayout(preset_row)
-            spatial.add_widget_row(preset_widget, 0)
+        self.spatial_preset = QComboBox()
+        self.spatial_preset.addItem("自定义", None)
+        for label, values in presets:
+            self.spatial_preset.addItem(label, values)
+        self.spatial_preset.setFixedWidth(120)
+        self.spatial_preset.setToolTip("选一个常用位置直接套用；手动拖动或改数值后自动回到「自定义」")
+        self.spatial_preset.currentIndexChanged.connect(self._on_spatial_preset)
+        spatial.add_row("位置预设", "12 个常用摆位，选完还能再微调", self.spatial_preset)
+
+        # 居中声源：检测判不出左右时（原音居中 / 单声道 / 置信度不足）的落点
+        self.spatial_center = QComboBox()
+        self.spatial_center.addItem("跟随声道检测", "follow")
+        self.spatial_center.addItem("强制正中", "center")
+        self.spatial_center.addItem("单独偏置", "bias")
+        self.spatial_center.setFixedWidth(120)
+        self.spatial_center.setToolTip(
+            "检测判为居中（或判不出左右）的配音怎么放：\n"
+            "跟随声道检测 = 沿用上面的「原音居中时」角度；\n"
+            "强制正中 = 不管上面设成多少度，都放到正中间；\n"
+            "单独偏置 = 用右侧数字单独指定，正数偏右、负数偏左。")
+        self.spatial_center.currentIndexChanged.connect(self._on_spatial_center)
+        self.spatial_center_deg = QDoubleSpinBox()
+        self.spatial_center_deg.setRange(-90.0, 90.0)
+        self.spatial_center_deg.setDecimals(0)
+        self.spatial_center_deg.setSingleStep(5.0)
+        self.spatial_center_deg.setSuffix("°")
+        self.spatial_center_deg.setFixedWidth(86)
+        self.spatial_center_deg.setToolTip("居中声源的偏移：正数偏右、负数偏左（0 = 正中）")
+        self.spatial_center_deg.valueChanged.connect(self._on_spatial_center)
+        center_widget = QWidget()
+        center_row = QHBoxLayout(center_widget)
+        center_row.setContentsMargins(0, 0, 0, 0)
+        center_row.setSpacing(8)
+        center_row.addWidget(self.spatial_center)
+        center_row.addWidget(self.spatial_center_deg)
+        center_row.addStretch(1)
+        spatial.add_row("居中声源", "声音在中间时放哪边", center_widget)
 
         # 试听条：用随包示例句按当前参数即时渲染，不写缓存也不进任务目录
         self.spatial_preview = SpatialPreview()
@@ -556,8 +585,11 @@ class MixerConfigPanel(QWidget):
             spin.blockSignals(False)
             spin.setEnabled(enabled)
         self.spatial_pad.setEnabled(enabled)
-        self.spatial_hint.setEnabled(enabled)
-        self.spatial_mode.setEnabled(enabled)
+        self.spatial_mirror.setEnabled(enabled)
+        self.spatial_preset.setEnabled(enabled)
+        self.spatial_center.setEnabled(enabled)
+        self.spatial_center_deg.setEnabled(
+            enabled and self.spatial_center.currentData() == "bias")
         self.audition_btn.setEnabled(enabled and audition_available())
 
     def _on_spatial_toggle(self, checked: bool):
@@ -566,7 +598,15 @@ class MixerConfigPanel(QWidget):
         self._refresh_spatial()
         self._save()
 
+    def _reset_preset_choice(self):
+        """手动改过位置后，预设下拉回到「自定义」。"""
+        self.spatial_preset.blockSignals(True)
+        if self.spatial_preset.currentIndex() != 0:
+            self.spatial_preset.setCurrentIndex(0)
+        self.spatial_preset.blockSignals(False)
+
     def _on_spatial_moved(self, *_):
+        self._reset_preset_choice()
         if self.spatial_preview.playing and self.audition_loop.isChecked():
             self._audition_restart()
         self._refresh_spatial()
@@ -577,6 +617,7 @@ class MixerConfigPanel(QWidget):
         y = self.spatial_y_spin.value() / 100.0
         z = self.spatial_z_spin.value() / 100.0
         self.spatial_pad.set_values(x, y, z, notify=False)
+        self._reset_preset_choice()
         if self.spatial_preview.playing and self.audition_loop.isChecked():
             self._audition_restart()
         self._refresh_spatial()
@@ -585,8 +626,17 @@ class MixerConfigPanel(QWidget):
     def _on_spatial_mode(self, *_):
         self._save()
 
-    def _apply_spatial_preset(self, values):
+    def _on_spatial_preset(self, *_):
+        values = self.spatial_preset.currentData()
+        if not values:
+            return
         self.spatial_pad.set_values(*values, notify=False)
+        if self.spatial_preview.playing and self.audition_loop.isChecked():
+            self._audition_restart()
+        self._refresh_spatial()
+        self._save()
+
+    def _on_spatial_center(self, *_):
         if self.spatial_preview.playing and self.audition_loop.isChecked():
             self._audition_restart()
         self._refresh_spatial()
@@ -594,20 +644,24 @@ class MixerConfigPanel(QWidget):
 
     # ---------- 试听 ----------
     def _preview_angle(self):
-        """试听用的基础角度：与正式混音同一套推导（声道检测 + 分离度/居中偏置）。"""
+        """试听用的基础角度：与正式混音同一套推导（声道检测 + 分离度/居中偏置 + 居中声源）。"""
         cfg = self.config.mixer_cfg
         angles = angles_from_config(cfg)
         if not self.channel_detect_check.isChecked():
-            return angles["both"]
-        key = self.audition_base.currentData() or "both"
-        return angles.get(key, angles["both"])
+            key = "both"
+        else:
+            key = self.audition_base.currentData() or "both"
+        angle = angles.get(key, angles["both"])
+        return resolve_center_angle(angle, self._current_spatial(), key == "both")
 
     def _current_spatial(self):
         x, y, z = self.spatial_pad.values()
         old = (self.config.mixer_cfg.get("spatial") or {})
         return {"enabled": True, "x": x, "y": y, "z": z,
                 "room": old.get("room", 0.0),
-                "mode": self.spatial_mode.currentData() or "expand"}
+                "mode": "expand" if self.spatial_mirror.isChecked() else "absolute",
+                "center": self.spatial_center.currentData() or "follow",
+                "center_deg": float(self.spatial_center_deg.value())}
 
     def _stop_audition(self):
         self.spatial_preview.stop()
@@ -651,7 +705,8 @@ class MixerConfigPanel(QWidget):
                    self.output_prefix_check,
                    self.skip_check, self.streaming_spin,
                    self.batch_parallel_check, self.metadata_check,
-                   self.spatial_check, self.spatial_pad, self.spatial_mode,
+                   self.spatial_check, self.spatial_pad, self.spatial_mirror,
+                   self.spatial_preset, self.spatial_center, self.spatial_center_deg,
                    self.spatial_x_spin, self.spatial_y_spin, self.spatial_z_spin]
         for w in widgets:
             w.blockSignals(True)
@@ -721,8 +776,11 @@ class MixerConfigPanel(QWidget):
             self.batch_parallel_check.setChecked(cfg.get("enable_batch_parallel", True))
             spatial = cfg.get("spatial") or {}
             self.spatial_check.setChecked(bool(spatial.get("enabled", False)))
-            mode_index = self.spatial_mode.findData(spatial.get("mode", "expand"))
-            self.spatial_mode.setCurrentIndex(max(0, mode_index))
+            self.spatial_mirror.setChecked(spatial.get("mode", "expand") != "absolute")
+            idx = self.spatial_center.findData(spatial.get("center", "follow"))
+            self.spatial_center.setCurrentIndex(max(0, idx))
+            self.spatial_center_deg.setValue(float(spatial.get("center_deg", 0.0)))
+            self.spatial_preset.setCurrentIndex(0)
             self.spatial_pad.set_values(spatial.get("x", 0.0),
                                         spatial.get("y", 0.0),
                                         spatial.get("z", 0.0), notify=False)
@@ -766,7 +824,9 @@ class MixerConfigPanel(QWidget):
             "enabled": self.spatial_check.isChecked(),
             "x": round(x, 3), "y": round(y, 3), "z": round(z, 3),
             "room": (cfg.get("spatial") or {}).get("room", 0.0),
-            "mode": self.spatial_mode.currentData() or "expand",
+            "mode": "expand" if self.spatial_mirror.isChecked() else "absolute",
+            "center": self.spatial_center.currentData() or "follow",
+            "center_deg": float(self.spatial_center_deg.value()),
         }
         self.config.save()
         self.config_changed.emit()

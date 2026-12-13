@@ -8,6 +8,7 @@ from src.steps.audio_utils.mixing import mix_with_numpy
 from src.steps.audio_utils.spatial import (
     is_active,
     params_from_config,
+    resolve_center_angle,
     spatialize,
 )
 
@@ -151,6 +152,36 @@ class ExpandModeTests(unittest.TestCase):
         np.testing.assert_allclose(left[-40:], left[-40:])
         # 未延迟的一侧与输入同相：最后一个样本左右都不该被整体平移
         self.assertGreater(abs(float(left[-1])) + abs(float(right[-1])), 0.0)
+
+
+class CenterSourceTests(unittest.TestCase):
+    """「居中声源」：检测判为居中时，落点可按设置改写。"""
+
+    def test_follow_keeps_detected_center_angle(self):
+        params = {"enabled": True, "center": "follow", "center_deg": 40}
+        self.assertEqual(resolve_center_angle(150.0, params, True), 150.0)
+
+    def test_center_forces_dead_center(self):
+        params = {"enabled": True, "center": "center", "center_deg": 40}
+        self.assertEqual(resolve_center_angle(150.0, params, True), 90.0)
+
+    def test_bias_moves_center_source(self):
+        params = {"enabled": True, "center": "bias", "center_deg": -35}
+        self.assertEqual(resolve_center_angle(150.0, params, True), 55.0)
+        params["center_deg"] = 120
+        self.assertEqual(resolve_center_angle(150.0, params, True), 180.0)
+
+    def test_side_detection_and_disabled_are_untouched(self):
+        params = {"enabled": True, "center": "center"}
+        self.assertEqual(resolve_center_angle(155.0, params, False), 155.0)
+        off = {"enabled": False, "center": "center"}
+        self.assertEqual(resolve_center_angle(150.0, off, True), 150.0)
+
+    def test_center_mode_gives_balanced_ears(self):
+        chunk = tone()
+        angle = resolve_center_angle(150.0, {"enabled": True, "center": "center"}, True)
+        left, right = spatialize(chunk, SR, {"enabled": True, "x": 0.0}, angle)
+        np.testing.assert_allclose(left, right, atol=1e-6)
 
 
 def audio(samples, sr=SR, width=2):

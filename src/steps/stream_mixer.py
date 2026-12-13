@@ -15,6 +15,8 @@ from .audio_utils import (
     detect_angles_parallel,
     get_mix_audio_files,
     mix_with_numpy,
+    resolve_center_angle,
+    spatial_params,
 )
 from .audio_utils.ffmpeg_utils import (
     decode_audio_to_pcm,
@@ -107,14 +109,21 @@ def mix_streaming_task(task, cfg, final_output, is_video, audio_info,
                 original = AudioSegment(mapped_source, sample_width=4,
                                         frame_rate=source_rate, channels=2)
                 angles = {}
+                spatial_cfg = spatial_params(cfg)
                 if cfg.get("channel_detect", True):
                     log("[混音] 检测声道位置...")
                     with perf.span("声道检测"):
-                        angles = detect_angles_parallel(
+                        detected = detect_angles_parallel(
                             original, clips,
                             angles_from_config(cfg),
                             max_workers=cfg.get("thread_count", 4),
+                            want_sides=True,
                         )
+                    # 「居中声源」：判不出左右时按设置改写落点
+                    angles = {
+                        fn: resolve_center_angle(angle, spatial_cfg, side == "both")
+                        for fn, (angle, side) in detected.items()
+                    }
                 progress(25)
                 mix_items = [
                     (os.path.join(task.step2_output, clip["filename"]),

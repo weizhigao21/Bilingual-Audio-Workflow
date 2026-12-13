@@ -9,6 +9,9 @@
    人耳判断前后本来靠耳廓的频谱染色，这里用一个一阶倾斜近似它。
 3. **高度**：在 6kHz 以上做 ±5dB 的倾斜，偏上更亮、偏下更暗。
 
+另外还有一个"居中声源"开关：检测判为居中/判不出左右时，可以选择沿用声道
+检测的居中角度（默认）、强制放到正中，或单独偏左/偏右若干度。
+
 所有滤波都是一阶低通（短 FIR 卷积），单个片段毫秒级。中性参数（x=y=z=room=0）
 时**不进入任何滤波分支**，输出与原有声像逐样本一致。
 """
@@ -26,7 +29,12 @@ BACK_LEVEL_DB = 1.5
 FRONT_LEVEL_DB = 0.8
 
 DEFAULT = {"enabled": False, "x": 0.0, "y": 0.0, "z": 0.0, "room": 0.0,
-           "mode": "expand"}
+           "mode": "expand", "center": "follow", "center_deg": 0.0}
+# 检测判为居中（或判不出左右）时的落点：
+# - ``follow``——沿用声道检测的「原音居中时」角度（旧行为，默认）；
+# - ``center``——强制放到正中（90°），不再吃居中偏置；
+# - ``bias``——按 ``center_deg`` 单独偏左/偏右（负=偏左、正=偏右）。
+CENTER_MODES = ("follow", "center", "bias")
 # 偏移语义：
 # - ``expand``（默认）——x>0 永远把配音推离中轴（更贴耳），x<0 拉回中间；
 #   方向由基础角度决定，所以"声道检测"给出的左/右不会和手动偏移打架。
@@ -62,7 +70,25 @@ def params_from_config(cfg):
         "z": number("z", -1.0, 1.0),
         "room": number("room", 0.0, 1.0),
         "mode": raw.get("mode") if raw.get("mode") in MODES else "expand",
+        "center": raw.get("center") if raw.get("center") in CENTER_MODES else "follow",
+        "center_deg": number("center_deg", -90.0, 90.0),
     }
+
+
+def resolve_center_angle(angle_deg, params, centered):
+    """检测判为居中时，按「居中声源」设置改写落点。
+
+    ``centered`` 表示检测器给的是"居中/判不出左右"，而不是真的在某一侧。
+    只有功能开启且模式不是 ``follow`` 时才改写，保证旧配置输出不变。
+    """
+    if not centered or not is_active(params):
+        return angle_deg
+    mode = params.get("center", "follow")
+    if mode == "center":
+        return 90.0
+    if mode == "bias":
+        return max(0.0, min(180.0, 90.0 + float(params.get("center_deg", 0.0))))
+    return angle_deg
 
 
 def is_active(params):
