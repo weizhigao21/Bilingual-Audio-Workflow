@@ -152,10 +152,11 @@ DEFAULT_CONFIG = {
         # （panning.py），旧的 channel_map 三角度仅在两个新键都缺失时迁移读取
         "channel_separation": 45,
         "channel_center_bias": 30,
-        # 实验性三维声像（audio_utils/spatial.py）：x 左右、y 前后（负=后）、
-        # z 高度，均为 -1..1；room 是附加反射量。默认关闭，关闭时不进入
-        # 任何滤波分支，混音结果与旧版逐样本一致。
-        "spatial": {"enabled": False, "x": 0.0, "y": 0.0, "z": 0.0, "room": 0.0},
+        # 三维声像（audio_utils/spatial.py）：x 左右、y 前后（负=后）、
+        # z 高度，均为 -1..1；room 是附加反射量。默认开启但停在正中
+        # （0,0,0）——此时不进入任何滤波分支，混音结果与旧版逐样本一致，
+        # 面板上拖一下才开始改变声像。
+        "spatial": {"enabled": True, "x": 0.0, "y": 0.0, "z": 0.0, "room": 0.0},
         "metadata_enabled": True,
         "metadata_fields": {
             "title": True, "artist": True, "album": True,

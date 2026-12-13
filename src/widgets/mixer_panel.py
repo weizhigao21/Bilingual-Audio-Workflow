@@ -239,15 +239,16 @@ class MixerConfigPanel(QWidget):
             self.fit_speed_spin)
         layout.addWidget(volume)
 
-        # 实验性：三维声像。默认关闭，开启后才进入 spatial.py 的渲染分支；
-        # 关闭时完全不触碰原有等功率声像，输出逐样本不变。
+        # 三维声像：默认开在正中，此时不进入 spatial.py 的任何滤波分支，
+        # 输出与旧版逐样本一致；拖一下圆点才开始改变声像。
         spatial = SettingsGroup(
-            "实验性：三维声像",
+            "三维声像",
             "按左右 / 前后 / 高度摆放配音位置；只影响空间感觉，不改音量匹配。")
-        self.spatial_check = QCheckBox("启用三维声像（实验性）")
+        self.spatial_check = QCheckBox("启用三维声像")
         self.spatial_check.setToolTip(
             "在原有声像角度上叠加左右偏移，再用高频倾斜与双耳延迟模拟前后、高度。\n"
-            "不是 HRTF 双耳渲染：耳机下更明显，音箱外放前后/高度差异较弱。")
+            "不是 HRTF 双耳渲染：耳机下更明显，音箱外放前后/高度差异较弱。\n"
+            "停在正中时输出与关闭功能完全一致。")
         self.spatial_check.toggled.connect(self._on_spatial_toggle)
         spatial.add_widget_row(self.spatial_check)
 

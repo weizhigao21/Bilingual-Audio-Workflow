@@ -1,4 +1,4 @@
-"""实验性三维声像（spatial.py）的取值、渲染与混音接线。"""
+"""三维声像（spatial.py）的取值、渲染与混音接线。"""
 import unittest
 
 import numpy as np
