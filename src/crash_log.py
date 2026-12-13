@@ -15,10 +15,22 @@ import threading
 import time
 import traceback
 
-_LOG_DIR = os.path.join(
-    os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-    "resources", "logs",
-)
+
+def _resolve_log_dir() -> str:
+    """崩溃日志目录：打包后与 TTS 日志同放在 exe 同级的 ``resources/logs``。
+
+    不能用 ``__file__`` 推导：打包后模块的 ``__file__`` 落在 ``_internal``
+    （``sys._MEIPASS``），日志会写进程序目录——每次重新部署覆盖 ``_internal``
+    就把历史崩溃记录连同证据一起删掉了。
+    """
+    if getattr(sys, "frozen", False):
+        base = os.path.dirname(sys.executable)
+    else:
+        base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    return os.path.join(base, "resources", "logs")
+
+
+_LOG_DIR = _resolve_log_dir()
 
 _lock = threading.Lock()
 

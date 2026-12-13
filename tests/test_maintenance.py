@@ -8,6 +8,7 @@
 """
 import json
 import os
+import sys
 import tempfile
 import time
 import unittest
@@ -138,6 +139,24 @@ class ConfigTemplateTests(unittest.TestCase):
                 config = WorkflowConfig()
             self.assertEqual(config.config["tts"]["edge_threads"],
                              DEFAULT_CONFIG["tts"]["edge_threads"])
+
+    def test_frozen_build_finds_template_inside_meipass(self):
+        """打包后模板在 _internal（sys._MEIPASS）里，exe 同级目录没有。"""
+        with tempfile.TemporaryDirectory() as exe_dir, \
+                tempfile.TemporaryDirectory() as bundle_dir:
+            bundled = os.path.join(bundle_dir, "resources", "configs")
+            os.makedirs(bundled)
+            with open(os.path.join(bundled, "workflow_config.default.json"),
+                      "w", encoding="utf-8") as handle:
+                json.dump({"setup_completed": False}, handle)
+            with patch.object(sys, "frozen", True, create=True), \
+                    patch.object(sys, "_MEIPASS", bundle_dir, create=True), \
+                    patch.object(sys, "executable",
+                                 os.path.join(exe_dir, "app.exe")):
+                self.assertEqual(
+                    os.path.normcase(get_default_config_path()),
+                    os.path.normcase(
+                        os.path.join(bundled, "workflow_config.default.json")))
 
 
 class DeadCodeRemovalTests(unittest.TestCase):

@@ -44,8 +44,19 @@ def get_default_config_path():
     真实配置 `workflow_config.json` 属于本机运行状态，不入库（见 .gitignore）；
     缺失时以模板为起点，模板里刻意不含 workspace_dir 等本机相关键，
     由代码内置默认值补齐。
+
+    打包后模板被 PyInstaller 放进 ``_internal/resources/configs``（即
+    ``sys._MEIPASS``），而 exe 同级目录才是运行时可写的位置，故两处都要找。
     """
-    return str(get_base_path() / "resources" / "configs" / "workflow_config.default.json")
+    filename = os.path.join("resources", "configs", "workflow_config.default.json")
+    candidates = [get_base_path()]
+    if getattr(sys, "frozen", False) and getattr(sys, "_MEIPASS", None):
+        candidates.append(Path(sys._MEIPASS))
+    for base in candidates:
+        candidate = os.path.join(str(base), filename)
+        if os.path.exists(candidate):
+            return candidate
+    return str(get_base_path() / filename)
 
 
 LEGACY_WHISPER_MEDIA_SUFFIXES = "wav,flac,mp3,mp4,mkv,avi,mov"
