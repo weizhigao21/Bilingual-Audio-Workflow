@@ -427,7 +427,8 @@ def tts_bulk_task(tasks, api_url, model_name, audio_cache, model_tag="", cancel_
     if is_local_service(_get_session(), api_url):
         local_results = generate_local_tasks(_get_session(), api_url, model_name, uncached_tasks,
                                              audio_cache, cache_model, generate_filename, _download_audio,
-                                             cancel_check=cancel_check, workflow_context=workflow_context)
+                                             cancel_check=cancel_check, workflow_context=workflow_context,
+                                             log=logger.info)
         for index, result in zip(uncached_indices, local_results, strict=False):
             results[index] = result
         return results

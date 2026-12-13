@@ -21,7 +21,7 @@ class DiscoveryTask(QRunnable):
         try:
             with requests.Session() as session:
                 session.trust_env = False
-                catalog = discover_voices(session, self.link)
+                catalog = discover_voices(session, self.link, include_health=True)
         except requests.exceptions.ConnectionError:
             error = f"读取音色失败：无法连接 {self.link}，请确认声笺已启动。"
         except requests.exceptions.Timeout:
@@ -185,6 +185,22 @@ class VoicePicker(QWidget):
         finally:
             self.applying = False
 
+    def service_status_text(self):
+        """服务自报的版本与推理后端，用来解释"为什么这批慢/快"。"""
+        health = (self.catalog or {}).get("health") or {}
+        parts = []
+        if health.get("version"):
+            parts.append("声笺 " + str(health["version"]))
+        inference = health.get("inference") or {}
+        if inference:
+            if inference.get("loaded"):
+                parts.append("批量后端驻留中")
+            elif inference.get("ready"):
+                parts.append("批量后端就绪（未驻留）")
+            else:
+                parts.append("批量后端不可用，走原生")
+        return " · ".join(parts)
+
     def populate_voices(self, api):
         self.voices.blockSignals(True)
         self.voices.clear()
@@ -216,7 +232,9 @@ class VoicePicker(QWidget):
         self.voices.setCurrentIndex(row)
         self.voices.blockSignals(False)
         self.voices.setEnabled(first_available >= 0)
-        self.hint.setText(f"已读取 {len(self.catalog['voices'])} 个音色；可用 {sum(v['available'] for v in self.catalog['voices'])} 个。")
+        hint = f"已读取 {len(self.catalog['voices'])} 个音色；可用 {sum(v['available'] for v in self.catalog['voices'])} 个。"
+        status = self.service_status_text()
+        self.hint.setText(hint + (status and "  " + status))
 
     def select_voice(self, *_):
         if self.catalog is None or self.voices.currentData() is None:

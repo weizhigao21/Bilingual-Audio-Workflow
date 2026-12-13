@@ -73,6 +73,7 @@ def run_incremental(worker, api, tasks, completed, completed_weight, started, ta
             worker.audio_cache, model, generate_filename, _download_audio,
             cancel_check=lambda: worker.stop_flag, workflow_context=worker.workflow_context,
             pause_check=worker.is_paused,
+            log=lambda text: worker.log_signal.emit("[声笺] " + text),
             on_result=lambda index, value, start=start: report(positions[start+index], value))
         for index, value in enumerate(result):
             report(positions[start+index], value)

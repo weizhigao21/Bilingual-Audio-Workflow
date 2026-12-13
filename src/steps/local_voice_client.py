@@ -28,7 +28,20 @@ def workflow_base_url(link):
     return f"{parsed.scheme}://{parsed.netloc}"
 
 
-def discover_voices(session, link):
+def read_health(session, base, timeout=3):
+    """服务自报状态（版本 / 能力 / 推理后端）。
+
+    只做展示与诊断用：任何异常都返回空字典，绝不影响配音主流程。
+    """
+    try:
+        response = session.get(base.rstrip("/") + "/health", timeout=timeout)
+        body = response.json()
+    except Exception:
+        return {}
+    return body if isinstance(body, dict) else {}
+
+
+def discover_voices(session, link, include_health=False):
     base = workflow_base_url(link)
     response = session.get(base + "/workflow", timeout=(3, 7), allow_redirects=False)
     if response.status_code != 200:
@@ -45,7 +58,11 @@ def discover_voices(session, link):
                 or not voice["id"] or voice["id"] in ids or not isinstance(voice.get("available"), bool)):
             raise ValueError("音色列表格式无效，请更新并重启声笺。")
         ids.add(voice["id"])
-    return {**catalog, "base_url": base, "discovery_url": base + "/workflow"}
+    result = {**catalog, "base_url": base, "discovery_url": base + "/workflow"}
+    if include_health:
+        # 只给音色面板用；配音主流程不额外请求 /health，避免每轮多一次探测
+        result["health"] = read_health(session, base)
+    return result
 
 
 def bind_discovered_voice(api, catalog, voice_id):
@@ -174,7 +191,7 @@ def save_validated_audio(download, audio_url, save_path):
 
 
 def run_local_job(session, api_url, model_name, tasks, timeout=3600, cancel_check=None, workflow_context=None,
-                  on_result=None, pause_check=None):
+                  on_result=None, pause_check=None, on_job=None):
     """返回每片段 (audio_url, error)，部分失败也保留成功片段。
 
     tasks 是工作流原有的 (idx, timestamp, text, save_dir, source_mtime) 列表。
@@ -203,11 +220,12 @@ def run_local_job(session, api_url, model_name, tasks, timeout=3600, cancel_chec
         payload = {"voice_id": model_name, "title": "双语工作流配音",
                    "segments": [{"text": task[2], "timestamp": task[1]} for task in tasks],
                    "record_only": True, "delivery_ack": True}
-        health = session.get(base + "/health", timeout=3)
-        health_body = health.json() if health.status_code == 200 else {}
+        health_body = read_health(session, base)
         capabilities = health_body.get("capabilities", [])
         if "workflow_record_only" not in capabilities:
-            raise RuntimeError("当前声笺服务不支持工作流临时音频，请更新并重启声笺至 v0.7.11 或以上。")
+            version = health_body.get("version") or "未知版本"
+            raise RuntimeError(
+                f"当前声笺服务（{version}）不支持工作流临时音频，请更新并重启声笺。")
         if workflow_context:
             if "workflow_grouping" not in capabilities:
                 raise RuntimeError("当前声笺服务不支持工作流批次合并，请更新并重启声笺。")
@@ -218,6 +236,8 @@ def run_local_job(session, api_url, model_name, tasks, timeout=3600, cancel_chec
             return finish_remaining(error)
         submitted = response.json()
         job_id = submitted["job_id"]
+        if on_job:
+            on_job(job_id)
         indices = submitted.get("segment_indices", list(range(1, len(tasks) + 1)))
         if len(indices) != len(tasks) or len(set(indices)) != len(indices):
             raise RuntimeError('服务返回的片段编号与提交内容不一致，未重新提交。')
@@ -295,8 +315,62 @@ DOWNLOAD_WORKERS = 3
 _PENDING = object()
 
 
+def _engine_label(meta):
+    """把服务端 inference 元数据压成一句人能读的后端标记。"""
+    backend = (meta or {}).get("backend")
+    if backend == "qwen3_batch":
+        return f"批量×{int((meta or {}).get('batch_size') or 1)}"
+    if backend == "native":
+        return "原生·回退" if meta.get("fallback_reason") else "原生"
+    return ""
+
+
+def job_summary(session, base, job_id):
+    """这一批在服务端实际走了哪个后端、有几段回退、最长单段多少秒。
+
+    进度接口只回 idx/status/audio，释放过的片段也不在任务详情里；
+    ``/workflow/records`` 是唯一还带着 ``inference`` 与 ``generation_seconds``
+    的地方。拿不到就返回空串——诊断信息永远不该影响配音结果。
+    """
+    try:
+        response = session.get(base.rstrip("/") + "/workflow/records",
+                               params={"limit": 500}, timeout=5)
+        if response.status_code != 200:
+            return ""
+        rows = [row for row in response.json() if str(row.get("job_id")) == str(job_id)]
+    except Exception:
+        return ""
+    if not rows:
+        return ""
+    engines, fallback, cached, seconds = {}, "", 0, 0.0
+    for row in rows:
+        if row.get("status") != "done":
+            continue
+        meta = row.get("inference") or {}
+        cached += bool(row.get("cached"))
+        seconds = max(seconds, float(row.get("generation_seconds") or 0))
+        label = _engine_label(meta)
+        if label:
+            engines[label] = engines.get(label, 0) + 1
+        if meta.get("fallback_reason") and not fallback:
+            fallback = str(meta["fallback_reason"])
+    failed = sum(row.get("status") == "failed" for row in rows)
+    parts = [f"{len(rows)} 段"]
+    if engines:
+        parts.append("、".join(f"{label} {count} 段" for label, count in engines.items()))
+    if cached:
+        parts.append(f"缓存命中 {cached} 段")
+    if failed:
+        parts.append(f"失败 {failed} 段")
+    if seconds:
+        parts.append(f"最长单段 {seconds:.1f}s")
+    if fallback:
+        parts.append("回退原因：" + fallback[:80])
+    return "；".join(parts)
+
+
 def generate_local_tasks(session, api_url, model_name, tasks, audio_cache, cache_model, filename, download,
-                         cancel_check=None, workflow_context=None, on_result=None, pause_check=None):
+                         cancel_check=None, workflow_context=None, on_result=None, pause_check=None, log=None):
     results = [None] * len(tasks)
     state_lock = threading.Lock()
     callback_lock = threading.Lock()
@@ -347,13 +421,19 @@ def generate_local_tasks(session, api_url, model_name, tasks, audio_cache, cache
             index, timestamp = tasks[position][0], tasks[position][1]
             finish(position, (False, f'第 {index} 段 [{timestamp}]：服务未返回音频'))
 
+    job_box = {}
     try:
         returned = run_local_job(session, api_url, model_name, tasks, cancel_check=cancel_check,
-            workflow_context=workflow_context, on_result=receive, pause_check=pause_check)
+            workflow_context=workflow_context, on_result=receive, pause_check=pause_check,
+            on_job=lambda job_id: job_box.update(job_id=job_id))
         for position, result in enumerate(returned):
             receive(position, result)
     finally:
         pool.shutdown(wait=True)
+    if log and job_box.get("job_id"):
+        summary = job_summary(session, api_url, job_box["job_id"])
+        if summary:
+            log("服务端本批：" + summary)
     for position, result in enumerate(results):
         if result is _PENDING:
             index, timestamp = tasks[position][0], tasks[position][1]
