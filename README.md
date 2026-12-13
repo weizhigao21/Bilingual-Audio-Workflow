@@ -1,8 +1,10 @@
-# 双语音声工作流 v2.2.9
+# 双语音声工作流 v2.4.10
 
 [![GitHub](https://img.shields.io/badge/GitHub-weizhigao21%2FBilingual--Audio--Workflow-blue)](https://github.com/weizhigao21/Bilingual-Audio-Workflow)
 
 基于 PyQt6 的三步式配音工作流工具：**字幕提取 → 语音合成 → 音频混音**，一键批量处理，输出双语配音视频/音频。
+
+**v2.4.10（2026-12-13）**：健康检查修复与工程化收口。缓存索引只存文件名并按当前缓存目录解析（本机 14,796 行历史索引已幂等迁移），清除缓存增加无索引文件兜底清扫；任务工作区路径改为相对路径落盘，加载时纠正失效绝对路径；新增测试隔离夹具，测试不再写入真实 `resources/`；补齐 `requirements*.txt`、`pyproject.toml`、GitHub Actions CI，配置改为「模板入库 + 本机配置不入库」；打包版修正配置模板查找（`_MEIPASS` 回退）与崩溃日志落点（exe 同级，不再随部署丢失）；音色面板显示声笺版本与批量后端状态，配音日志记录每批实际推理后端与回退原因。`ruff` 固化规则并清零。后续技术路线见 [架构演进计划-2026-12-13.md](架构演进计划-2026-12-13.md)。全量 **439 passed / 73 subtests passed**。
 
 **v2.2.9（2026-11-05）**：性能优化 P0 批次 + 流式混音取消清理修复。缓存层去掉逐命中 SQLite `commit`、把文件 stat/复制移出全局锁并开启 WAL；`edge_threads` 默认值与请求闸门自洽（5 → 8），运行时池容量取 `min(池, 闸门)`；新增 `ProgressThrottle` 节流大任务的进度/ETA/日志信号（小任务保持逐条语义）。修复长音频混音中途取消后 `.mix-work-*` 临时目录残留：根因是 `AudioSegment` 持有 mmap 时 `close()` 抛 `BufferError` 覆盖原异常，Windows 删不掉 `source.raw` 又被 `TemporaryDirectory` 的 onerror 变成 WinError 267；现改为显式工作目录 + 双层 `finally` 清理，清理失败只记警告、不污染业务结果。原方案里「ffmpeg 轮询 100ms → 10ms」经实测无吞吐收益，已撤回。全量 **288 passed / 32 subtests passed**。详细审计与后续路线见 [性能优化方案.md](性能优化方案.md)。
 
